@@ -294,7 +294,7 @@ export class XlsxStore extends Store {
           status: 'discovered',
           company: job.company || '',
           title: job.title || '',
-          score: job.score ?? 0,
+          score: job.combinedScore ?? job.score ?? 0,
           location: job.location || '',
           source: job.source || '',
           resumeFile: '',
@@ -313,7 +313,7 @@ export class XlsxStore extends Store {
           ...existing,
           company: job.company || existing.company,
           title: job.title || existing.title,
-          score: job.score ?? existing.score,
+          score: job.combinedScore ?? job.score ?? existing.score,
           location: job.location || existing.location,
           source: job.source || existing.source,
           lastSeen: stamp,
@@ -333,6 +333,23 @@ export class XlsxStore extends Store {
     await this.writeWorkbook(workbook);
 
     return { added, updated, total: list.length };
+  }
+
+  /** Set the Score column of tracked rows whose URL is in `scores` (Map url -> 0-100). */
+  async updateScores(scores) {
+    if (!existsSync(this.filePath) || !scores.size) return 0;
+    const workbook = await this.readWorkbook();
+    const scoreCol = COLUMNS.findIndex((c) => c.key === 'score') + 1;
+    let updated = 0;
+    for (const name of TRACKED_SHEETS) {
+      const sheet = workbook.getWorksheet(name);
+      for (const [url, score] of scores) {
+        const row = this.findRowByUrl(sheet, url);
+        if (row) { row.getCell(scoreCol).value = score; updated++; }
+      }
+    }
+    if (updated) await this.writeWorkbook(workbook);
+    return updated;
   }
 
   async export(format = 'xlsx', sheetName = 'Applications') {

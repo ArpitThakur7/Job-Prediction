@@ -51,7 +51,7 @@ export class DbStore extends Store {
           $set: {
             company: job.company,
             title: job.title,
-            score: job.score,
+            score: job.combinedScore ?? job.score,
             location: job.location,
             source: job.source,
             lastSeen: now,

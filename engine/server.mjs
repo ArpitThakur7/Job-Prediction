@@ -9,7 +9,7 @@ import { XlsxStore } from './lib/store/xlsx-store.mjs';
 import { loadProviders, resolveProvider } from './providers/_registry.mjs';
 import { fetchAllJobs } from './lib/discover.mjs';
 import { applyFilters } from './lib/filter.mjs';
-import { scoreJobCombined } from './lib/scoring.mjs';
+import { getRescoreStatus, rescoreBasicJobsIfBackendBack, rescoreSavedJobs, scoreJobs, writeJsonAtomic } from './lib/scoring.mjs';
 import { buildSystemPrompt, finalizeTailoredJob, tailorForJob } from './tailor.mjs';
 import { chromium } from 'playwright';
 import * as greenhouseFiller from './lib/ats/greenhouse.mjs';
@@ -98,6 +98,7 @@ async function handleHealth(res) {
   } catch {}
 
   const providers = await loadProviders();
+  rescoreBasicJobsIfBackendBack().catch((err) => console.error('[Salvo Engine] basic-score check failed:', err.message));
 
   sendJson(res, 200, {
     status: 'online',
@@ -113,6 +114,9 @@ async function handleHealth(res) {
 }
 
 async function handleScan(req, res) {
+  if (!existsSync(join(ROOT, 'config/profile.yaml'))) {
+    return sendJson(res, 409, { error: 'Set up your job preferences in Settings first', code: 'PROFILE_MISSING' });
+  }
   // Scan deduplication: reject if a scan is already running
   if (activeScanId) {
     const existing = activeScans.get(activeScanId);
@@ -187,18 +191,13 @@ async function handleScan(req, res) {
       const { jobs: deduped } = await fetchAllJobs(boards, { log: false });
       const { jobs: filtered, stats } = applyFilters(deduped, profile);
 
-      // Score combined with ML signal
-      const scoredJobs = [];
-      for (const j of filtered) {
-        const scored = await scoreJobCombined(j, profile);
-        scoredJobs.push({ ...j, ...scored });
-      }
+      // Fit score from the backend (basic rule score if it is offline or has no resume)
+      const { jobs: scoredJobs } = await scoreJobs(filtered, profile);
       scoredJobs.sort((a, b) => b.combinedScore - a.combinedScore);
 
       // Save pipeline file
       const outPath = join(ROOT, mode === 'india' ? 'data/pipeline-india.json' : 'data/pipeline.json');
-      await mkdir(dirname(outPath), { recursive: true });
-      await writeFile(outPath, JSON.stringify({ scannedAt: new Date().toISOString(), stats, jobs: scoredJobs }, null, 2));
+      await writeJsonAtomic(outPath, { scannedAt: new Date().toISOString(), stats, jobs: scoredJobs });
 
       // Merge into applications.xlsx tracker
       const sheetName = mode === 'india' ? 'India Market' : 'Applications';
@@ -472,7 +471,8 @@ async function handleResume(req, res) {
     const body = await readJsonBody(req);
     await mkdir(dirname(resumePath), { recursive: true });
     await writeFile(resumePath, body.content || '', 'utf8');
-    return sendJson(res, 200, { ok: true, message: 'Master resume updated' });
+    rescoreSavedJobs({ reason: 'resume' });
+    return sendJson(res, 200, { ok: true, rescoring: true });
   }
 }
 
@@ -480,7 +480,6 @@ async function handleScoring(req, res) {
   const scoringPath = join(ROOT, 'config/scoring.yaml');
   if (req.method === 'GET') {
     const scoring = await loadYaml('config/scoring.yaml').catch(() => ({
-      weights: { relevance: 0.6, prediction: 0.4 },
       thresholds: { apply_min: 65, high_confidence: 80, max_per_company: 3 },
     }));
     return sendJson(res, 200, { scoring });
@@ -622,6 +621,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/portfolio') return await handlePortfolio(req, res);
     if (url.pathname === '/api/resume') return await handleResume(req, res);
     if (url.pathname === '/api/scoring') return await handleScoring(req, res);
+    if (url.pathname === '/api/rescore/status' && req.method === 'GET') return sendJson(res, 200, getRescoreStatus());
     if (url.pathname === '/api/applications') return await handleApplications(req, res, url);
     if (url.pathname === '/api/files/download') return await handleDownload(url, res);
 

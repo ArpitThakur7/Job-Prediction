@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scoreDeterministic, scoreJobCombined } from '../../engine/lib/scoring.mjs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Isolated engine root so rescoring never touches the real engine/data.
+const TMP = mkdtempSync(join(tmpdir(), 'salvo-scoring-'));
+mkdirSync(join(TMP, 'data/resume'), { recursive: true });
+mkdirSync(join(TMP, 'config'), { recursive: true });
+writeFileSync(join(TMP, 'config/scoring.yaml'), 'thresholds:\n  apply_min: 65\n  high_confidence: 80\n');
+process.env.SALVO_ROOT = TMP;
+
+const { scoreDeterministic, scoreJobs, rescoreSavedJobs, getRescoreStatus } = await import('../../engine/lib/scoring.mjs');
+const { XlsxStore } = await import('../../engine/lib/store/xlsx-store.mjs');
 
 const mockProfile = {
   target: {
@@ -9,63 +22,122 @@ const mockProfile = {
     internship_titles: ['intern'],
     tech_domain_markers: ['software', 'engineer'],
   },
-  location: {
-    remote_only: true,
-    allow: ['remote', 'worldwide', 'global'],
-    deny: ['us citizen'],
-  },
-  skills: {
-    primary: ['react', 'node', 'typescript', 'python'],
-    secondary: ['mongodb', 'docker'],
-  },
-  preference: {
-    boost_keywords: ['distributed'],
-    penalty_keywords: [],
-  },
-  compensation: {
-    deny: ['unpaid'],
-  },
+  location: { remote_only: true, allow: ['remote', 'worldwide', 'global'], deny: ['us citizen'] },
+  skills: { primary: ['react', 'node', 'typescript', 'python'], secondary: ['mongodb', 'docker'] },
+  preference: { boost_keywords: ['distributed'], penalty_keywords: [] },
+  compensation: { deny: ['unpaid'] },
 };
+const JOB = { url: 'u1', title: 'Software Engineer', description: 'React and Node in a distributed team.', location: 'Global Remote' };
+
+function fitResponse(jobs, hash = 'abc', score = 81) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      success: true,
+      resume_hash: hash,
+      data: jobs.map((j) => ({
+        url: j.url, score, band: 'strong',
+        parts: { skills: { points: 36, max: 40 } },
+        matched_skills: ['SQL'], missing_skills: ['Airflow'],
+      })),
+    }),
+  };
+}
+
+function withFetch(impl, fn) {
+  const orig = globalThis.fetch;
+  globalThis.fetch = impl;
+  return fn().finally(() => { globalThis.fetch = orig; });
+}
 
 test('scoreDeterministic outputs normalized 0-100 score and explainable reasons', () => {
-  const job = {
-    title: 'Software Engineer',
-    description: 'Looking for React and Node experience in a distributed team.',
-    location: 'Global Remote',
-  };
-
-  const res = scoreDeterministic(job, mockProfile);
+  const res = scoreDeterministic(JOB, mockProfile);
   assert.ok(res.relevanceScore >= 50 && res.relevanceScore <= 100);
   assert.equal(res.blocked, false);
   assert.ok(res.reasons.length >= 2);
 });
 
-test('scoreJobCombined blends deterministic score with prediction score', async () => {
-  const job = {
-    title: 'Software Engineer',
-    description: 'React, Node, TypeScript developer',
-    location: 'Worldwide',
-  };
-
-  const config = {
-    weights: { relevance: 0.6, prediction: 0.4 },
-    thresholds: { apply_min: 65, high_confidence: 80 },
-  };
-
-  const combined = await scoreJobCombined(job, mockProfile, config);
-  assert.ok(combined.combinedScore >= 0 && combined.combinedScore <= 100);
-  assert.ok(combined.relevanceScore >= 0 && combined.relevanceScore <= 100);
-  assert.ok(combined.predictionScore >= 0 && combined.predictionScore <= 100);
-  assert.ok(typeof combined.verdict === 'string');
+test('scoreJobs uses the backend fit score when it answers', async () => {
+  await withFetch(async (url, init) => fitResponse(JSON.parse(init.body).jobs), async () => {
+    const { jobs, resumeHash } = await scoreJobs([JOB], mockProfile, { apiBaseUrl: 'http://x' });
+    assert.equal(resumeHash, 'abc');
+    const [j] = jobs;
+    assert.equal(j.scoreSource, 'fit');
+    assert.equal(j.combinedScore, 81);
+    assert.deepEqual(j.scoreParts, { skills: { points: 36, max: 40 } });
+    assert.deepEqual(j.matchedSkills, ['SQL']);
+    assert.deepEqual(j.missingSkills, ['Airflow']);
+    assert.equal(j.resumeHash, 'abc');
+    assert.equal(j.verdict, 'Strong Match');
+  });
 });
 
-test('ML prediction reports "heuristic" when the prediction API is unreachable', async () => {
-  const { fetchMlPrediction } = await import('../../engine/lib/scoring.mjs');
-  const res = await fetchMlPrediction(
-    { title: 'Backend Engineer', description: 'Python and React', location: 'Remote' },
-    null,
-    'http://127.0.0.1:9' // nothing listens here
-  );
-  assert.equal(res.source, 'heuristic');
-  assert.ok(res.score >= 0 && res.score <= 100);
+test('scoreJobs falls back to the basic rule score when the backend is down or has no resume', async () => {
+  const basic = scoreDeterministic(JOB, mockProfile).relevanceScore;
+  for (const impl of [
+    async () => { throw new Error('ECONNREFUSED'); },
+    async () => ({ ok: false, status: 409, json: async () => ({ detail: { code: 'RESUME_MISSING' } }) }),
+  ]) {
+    await withFetch(impl, async () => {
+      const { jobs, resumeHash } = await scoreJobs([JOB], mockProfile, { apiBaseUrl: 'http://x' });
+      assert.equal(resumeHash, null);
+      assert.equal(jobs[0].scoreSource, 'basic');
+      assert.equal(jobs[0].combinedScore, basic);
+      assert.equal(jobs[0].scoreParts, null);
+      assert.deepEqual(jobs[0].missingSkills, []);
+    });
+  }
+});
+
+test('scoreJobs sends at most 100 jobs per backend call', async () => {
+  const sizes = [];
+  const jobs = Array.from({ length: 150 }, (_, i) => ({ ...JOB, url: `u${i}` }));
+  await withFetch(async (url, init) => {
+    const batch = JSON.parse(init.body).jobs;
+    sizes.push(batch.length);
+    return fitResponse(batch);
+  }, async () => {
+    const { jobs: out } = await scoreJobs(jobs, mockProfile, { apiBaseUrl: 'http://x' });
+    assert.deepEqual(out.map((j) => j.url), jobs.map((j) => j.url));
+  });
+  assert.deepEqual(sizes, [100, 50]);
+});
+
+test('scoring.mjs has no hard-coded candidate skills', () => {
+  const src = readFileSync(fileURLToPath(new URL('../../engine/lib/scoring.mjs', import.meta.url)), 'utf8');
+  assert.ok(!src.includes("'react', 'node'"));
+  assert.ok(!/heuristicMlScore|scoreJobCombined|fetchMlPrediction/.test(src));
+});
+
+test('a second rescore while one runs restarts it with the newest resume', async () => {
+  const pipelinePath = join(TMP, 'data/pipeline.json');
+  writeFileSync(pipelinePath, JSON.stringify({ jobs: [{ ...JOB }, { ...JOB, url: 'u2' }] }));
+  const store = new XlsxStore(join(TMP, 'data/applications.xlsx'));
+  await store.mergeScannedJobs([{ ...JOB }], 'Applications');
+  const resumePath = join(TMP, 'data/resume/resume.md');
+  writeFileSync(resumePath, 'A');
+
+  // Fake backend: hash and score depend on the resume on disk when the request arrives.
+  await withFetch(async (url, init) => {
+    const text = readFileSync(resumePath, 'utf8');
+    await new Promise((r) => setTimeout(r, 30));
+    return fitResponse(JSON.parse(init.body).jobs, `h-${text}`, text === 'B' ? 90 : 40);
+  }, async () => {
+    const first = rescoreSavedJobs({ reason: 'resume' });
+    await new Promise((r) => setTimeout(r, 5));
+    writeFileSync(resumePath, 'B');
+    const second = rescoreSavedJobs({ reason: 'resume' });
+    await Promise.all([first, second]);
+  });
+
+  const saved = JSON.parse(readFileSync(pipelinePath, 'utf8')).jobs;
+  assert.deepEqual(saved.map((j) => j.resumeHash), ['h-B', 'h-B']);
+  assert.deepEqual(saved.map((j) => j.combinedScore), [90, 90]);
+  const status = getRescoreStatus();
+  assert.equal(status.running, false);
+  assert.equal(status.resumeHash, 'h-B');
+  assert.equal(status.done, status.total);
+  const rows = await store.loadApplications('Applications');
+  assert.equal(rows.find((r) => r.url === 'u1').score, 90);
 });
