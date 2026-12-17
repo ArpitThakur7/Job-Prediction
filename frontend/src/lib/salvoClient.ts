@@ -24,6 +24,11 @@ export interface SalvoJob {
   /** "model" when the trained model scored it; "heuristic" when the prediction API was offline. */
   predictionSource?: "model" | "heuristic";
   combinedScore?: number;
+  /** "fit": scored by the backend against your resume; "basic": the engine's rule score while the backend was offline. */
+  scoreSource?: "fit" | "basic";
+  scoreParts?: Record<string, { points: number; max: number }>;
+  matchedSkills?: string[];
+  missingSkills?: string[];
   reasons?: string[];
   blocked?: boolean;
   verdict?: string;
@@ -347,6 +352,11 @@ export const salvoClient = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ confirm: true }),
     });
+  },
+
+  /** Engine rescoring all saved jobs after a resume change (Plan A). */
+  async getRescoreStatus(): Promise<{ running: boolean; done: number; total: number; resumeHash: string | null }> {
+    return safeFetch("/api/rescore/status");
   },
 
   async getApplications(): Promise<{ sheets: Record<string, ApplicationRecord[]>; dailyLog: DailyLogEntry[] }> {

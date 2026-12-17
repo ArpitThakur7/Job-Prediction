@@ -7,8 +7,9 @@ const SALVO_API_URL = process.env.SALVO_API_URL || process.env.NEXT_PUBLIC_SALVO
 function getPipelineData(mode: string) {
   const root = path.resolve(process.cwd(), "..");
   const filename = mode === "india" ? "pipeline-india.json" : "pipeline.json";
-  const primaryPath = path.join(root, "data", filename);
-  const fallbackPath = path.join(process.cwd(), "data", filename);
+  // The engine (ROOT = engine/) writes its scans to engine/data/.
+  const primaryPath = path.join(root, "engine", "data", filename);
+  const fallbackPath = path.join(root, "data", filename);
 
   const targetPath = fs.existsSync(primaryPath)
     ? primaryPath
