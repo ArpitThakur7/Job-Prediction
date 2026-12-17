@@ -323,8 +323,6 @@ def _load_salvo_live_jobs() -> List[Dict[str, Any]]:
                     if not skills and desc:
                         from backend.services.nlp_extractor import extract_skills_from_text
                         skills = extract_skills_from_text(desc)
-                    if not skills:
-                        skills = ["Python", "FastAPI", "React", "Docker", "SQL"]
 
                     from ml.feature_engineering import estimate_min_experience_from_title
                     min_exp = estimate_min_experience_from_title(title)
@@ -381,103 +379,60 @@ def _load_fallback_resumes_from_csv() -> List[Dict[str, Any]]:
 
 def match_resume_to_jobs(resume_id: str, top_k: int = 10, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """
-    Given a resume ID, score all live Salvo scraped jobs using XGBoost + ATS matching,
-    calibrating for candidate experience stage and returning genuine live opportunities.
+    Score every live Salvo job with the fit score. Single user: the master resume is
+    used when it exists (same number as the jobs feed); otherwise the stored resume's text.
     """
-    db = get_database()
-    resume_doc = None
-
-    if db is not None:
-        try:
-            resume_doc = db["resumes"].find_one({"resume_id": resume_id})
-        except Exception as e:
-            logger.warning("MongoDB find_one failed for resume_id %s: %s", resume_id, e)
-
-    if not resume_doc:
-        csv_resumes = _load_fallback_resumes_from_csv()
-        for r in csv_resumes:
-            if r.get("resume_id") == resume_id:
-                resume_doc = r
-                break
-
-    if not resume_doc:
-        resume_doc = {
-            "resume_id": resume_id,
-            "skills": ["Python", "FastAPI", "React", "SQL", "Git"],
-            "experience_years": 1.0,
-            "category": "Technology",
-            "education": "B.Tech",
-        }
-
-    # STRICTLY load live scraped Salvo jobs (pipeline.json & pipeline-india.json)
-    salvo_jobs = _load_salvo_live_jobs()
-    if not salvo_jobs:
+    text = _master_resume()
+    if text is None:
+        doc = _find_resume_doc(resume_id)
+        text = _resume_text(doc) if doc else ""
+    if not text.strip():
         return []
 
-    r_skills = resume_doc.get("skills") or []
-    r_exp = float(resume_doc.get("experience_years") or 0.0)
-
-    # Batched semantic similarity (same computation as training) when the resume has text.
-    resume_text = _resume_text(resume_doc)
-    sem_list: List[Optional[float]] = [None] * len(salvo_jobs)
-    tfidf_list: List[Optional[float]] = [None] * len(salvo_jobs)
-    if isinstance(resume_doc.get("raw_text"), str) and resume_doc["raw_text"].strip():
-        try:
-            from ml.semantic import minilm_similarity_many, tfidf_similarity
-            from pathlib import Path
-            tfidf_path = Path(__file__).resolve().parents[2] / "ml" / "model" / "tfidf_vectorizer.pkl"
-            descs = [str(j.get("description") or "") for j in salvo_jobs]
-            tfidf_list = [tfidf_similarity(resume_text, d, path=tfidf_path) if d else None for d in descs]
-            if _active_semantic_backend() == "minilm":
-                sem_list = minilm_similarity_many(resume_text, descs)
-            sem_list = [s if s is not None else t for s, t in zip(sem_list, tfidf_list)]
-        except Exception as e:
-            logger.debug("Batched semantic similarity failed: %s", e)
-
-    r_skill_set = canonical_skill_set(r_skills)
-
+    from backend.services.fit_scorer import load_location_prefs, score_fit
+    prefs = load_location_prefs()
     scored_jobs = []
-    for i, job in enumerate(salvo_jobs):
-        jid = str(job.get("job_id") or "")
-        j_skills = job.get("required_skills") or []
-        j_exp = float(job.get("min_experience") or 2.0)
-        j_title = str(job.get("title") or "")
-
-        sim = sem_list[i]
-        if sim is None:
-            # No resume text: legacy heuristic proxy based on (canonical) skill overlap
-            overlap_cnt = len(r_skill_set & canonical_skill_set(j_skills))
-            sim = 0.68 if overlap_cnt >= 2 else (0.55 if overlap_cnt == 1 else 0.42)
-
-        features = _extract_pair_features(resume_doc, job, semantic_sim=sim, tfidf_sim=tfidf_list[i] if tfidf_list[i] is not None else sim)
-        features["resume_experience_years"] = r_exp
-        features["job_experience_required"] = j_exp
-        features["job_title"] = j_title
-
-        pred = _predict_pair_score(features, r_exp=r_exp, j_exp=j_exp, job_title=j_title)
-        prob = pred["match_probability"]
-
+    for job in _load_salvo_live_jobs():
+        # Same fields the engine sends to /match/score-jobs, so the feed and this page agree.
+        fit = score_fit(text, {k: job.get(k) for k in ("title", "description", "company", "location")}, prefs)
         scored_jobs.append({
-            "job_id": jid,
-            "match_score": f"{prob * 100:.1f}%",
-            "raw_score": prob,
-            "predicted_match": pred["predicted_match"],
-            "verdict": pred["verdict"],
-            "confidence": pred["confidence"],
-            "engine": pred["engine"],
-            "title": j_title,
-            "company": job.get("company", "Tech Company"),
-            "location": job.get("location", "Remote"),
-            "required_skills": j_skills,
-            "salary_min": job.get("salary_min"),
-            "salary_max": job.get("salary_max"),
+            "job_id": str(job.get("job_id") or ""),
+            **_fit_row(fit),
+            "title": job.get("title", ""),
+            "company": job.get("company", ""),
+            "location": job.get("location", ""),
+            "required_skills": job.get("required_skills") or [],
             "url": job.get("url"),
-            "features": features,
         })
-
-    # Sort descending by calibrated match score
-    scored_jobs.sort(key=lambda x: x["raw_score"], reverse=True)
+    scored_jobs.sort(key=lambda x: x["fit_score"], reverse=True)
     return scored_jobs[:top_k]
+
+
+def _find_resume_doc(resume_id: str) -> Optional[Dict[str, Any]]:
+    db = get_database()
+    if db is not None:
+        try:
+            doc = db["resumes"].find_one({"resume_id": resume_id})
+            if doc:
+                return doc
+        except Exception as e:
+            logger.warning("MongoDB find_one failed for resume_id %s: %s", resume_id, e)
+    return next((r for r in _load_fallback_resumes_from_csv() if r.get("resume_id") == resume_id), None)
+
+
+def _fit_row(fit: Dict[str, Any]) -> Dict[str, Any]:
+    """Fit-score fields for a match row; match_score/raw_score kept for older readers."""
+    return {
+        "fit_score": fit["score"],
+        "band": fit["band"],
+        "verdict": fit["band"],
+        "parts": fit["parts"],
+        "matched_skills": fit["matched_skills"],
+        "missing_skills": fit["missing_skills"],
+        "match_score": f"{fit['score']}%",
+        "raw_score": fit["score"] / 100,
+        "engine": "fit",
+    }
 
 
 def match_job_to_resumes(job_id: str, top_k: int = 10, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -545,34 +500,24 @@ def match_job_to_resumes(job_id: str, top_k: int = 10, api_key: Optional[str] = 
             if rid and rid not in full_res_map:
                 full_res_map[rid] = r
 
+    from backend.services.fit_scorer import load_location_prefs, score_fit
+    prefs = load_location_prefs()
     scored_candidates = []
     for rid, rdoc in full_res_map.items():
-        has_text = isinstance(rdoc.get("raw_text"), str) and rdoc["raw_text"].strip() and job_doc.get("description")
-        # With texts available compute the trained semantic features; otherwise use the vector-store score.
-        sim = None if has_text else vector_sim_map.get(rid, 0.5)
-        features = _extract_pair_features(rdoc, job_doc, semantic_sim=sim, tfidf_sim=sim)
-        pred = _predict_pair_score(features)
-
-        prob = pred["match_probability"]
+        fit = score_fit(_resume_text(rdoc), job_doc, prefs)
         scored_candidates.append({
             "candidate_id": rid,
             "resume_id": rid,
             "candidate_name": rdoc.get("candidate_name") or rdoc.get("name") or "Candidate",
-            "email": rdoc.get("email") or "candidate@example.com",
-            "match_score": f"{prob * 100:.1f}%",
-            "raw_score": prob,
-            "predicted_match": pred["predicted_match"],
-            "verdict": pred["verdict"],
-            "confidence": pred["confidence"],
-            "engine": pred["engine"],
+            "email": rdoc.get("email") or "",
+            **_fit_row(fit),
             "skills": rdoc.get("skills") or [],
             "experience_years": rdoc.get("experience_years", 0),
-            "education": rdoc.get("education", "Bachelors"),
+            "education": rdoc.get("education", ""),
             "category": rdoc.get("category", "General"),
-            "features": features,
         })
 
-    scored_candidates.sort(key=lambda x: x["raw_score"], reverse=True)
+    scored_candidates.sort(key=lambda x: x["fit_score"], reverse=True)
     return scored_candidates[:top_k]
 
 
@@ -580,55 +525,31 @@ def match_job_to_resumes(job_id: str, top_k: int = 10, api_key: Optional[str] = 
 # Live scoring for the Salvo feed: one posting vs the user's master resume
 # ---------------------------------------------------------------------------
 
-_master_resume_cache: Dict[str, Any] = {"key": None, "data": None}
+def _master_resume() -> Optional[str]:
+    """Text of engine/data/resume/resume.md (the file tailoring uses), or None.
 
-
-def _master_resume() -> Optional[Dict[str, Any]]:
-    """Parse engine/data/resume/resume.md (the same file tailoring uses). Re-read when it changes."""
+    Read without newline translation so resume_hash matches the engine's hash of the same file.
+    """
     from backend.config import master_resume_path
-    from ml.skills import extract_skills
-    from ml.feature_engineering import extract_education, extract_experience_years
-
     path = master_resume_path()
-    if not path.exists():
-        return None
-    key = (str(path), path.stat().st_mtime)
-    if _master_resume_cache["key"] != key:
-        text = path.read_text(encoding="utf-8")
-        _master_resume_cache["data"] = {
-            "raw_text": text,
-            "skills": extract_skills(text),
-            "experience_years": float(extract_experience_years(text) or 0),
-            "education": extract_education(text),
-            "location": "",
-        }
-        _master_resume_cache["key"] = key
-    return _master_resume_cache["data"]
+    return path.read_bytes().decode("utf-8") if path.exists() else None
+
+
+class ResumeMissing(Exception):
+    """No master resume uploaded yet."""
+
+
+def score_jobs_for_master_resume(jobs: List[Dict[str, Any]]) -> tuple:
+    """(resume_hash, [score_fit result per job, in order]) against the master resume."""
+    from backend.services.fit_scorer import load_location_prefs, resume_hash, score_fit
+    text = _master_resume()
+    if text is None:
+        raise ResumeMissing()
+    prefs = load_location_prefs()
+    return resume_hash(text), [score_fit(text, job, prefs) for job in jobs]
 
 
 def score_job_for_master_resume(job: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Score one job posting against the master resume with the real features.
-
-    Returns both numbers so callers can choose honestly:
-      model_probability — the trained model's raw output (None if no model is loaded)
-      match_probability — after the hand-written domain gate and early-career bands
-    """
-    resume = _master_resume()
-    if resume is None:
-        raise FileNotFoundError("data/resume/resume.md not found — add your master resume first")
-
-    features = _extract_pair_features(resume, job)
-    model, cols, threshold = _get_xgb_scorer()
-    model_prob: Optional[float] = None
-    if model is not None and cols is not None:
-        from ml.predict import score_pair
-        model_prob = round(float(score_pair(feature_values=features, model=model, feature_cols=cols, threshold=threshold)["match_probability"]), 4)
-
-    calibrated = _predict_pair_score(features, r_exp=resume["experience_years"], job_title=str(job.get("title") or ""))
-    return {
-        "model_probability": model_prob,
-        "match_probability": calibrated["match_probability"],
-        "engine": calibrated["engine"],
-        "features": {k: v for k, v in features.items() if isinstance(v, (int, float))},
-    }
+    """score_fit of one posting against the master resume, plus the resume_hash it used."""
+    h, (fit,) = score_jobs_for_master_resume([job])
+    return {**fit, "resume_hash": h}

@@ -3,9 +3,15 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from backend.services.matcher import match_resume_to_jobs, match_job_to_resumes, score_job_for_master_resume
+from backend.services.matcher import (
+    ResumeMissing,
+    match_job_to_resumes,
+    match_resume_to_jobs,
+    score_job_for_master_resume,
+    score_jobs_for_master_resume,
+)
 
 logger = logging.getLogger("backend.routes.match")
 
@@ -43,7 +49,7 @@ async def post_match_resume_to_jobs(payload: ResumeMatchRequest) -> Dict[str, An
                     candidate_id=payload.resume_id,
                     job_id=top_m.get("job_id", ""),
                     score=top_m.get("raw_score", 0.0),
-                    metadata={"title": top_m.get("title", ""), "engine": top_m.get("engine", "xgboost")},
+                    metadata={"title": top_m.get("title", ""), "engine": "fit"},
                 )
             except Exception as k_err:
                 logger.debug("Kafka match event publish skipped: %s", k_err)
@@ -70,22 +76,48 @@ class ScoreJobRequest(BaseModel):
     required_skills: List[str] = []
 
 
+def _resume_missing() -> HTTPException:
+    return HTTPException(status_code=409, detail={"code": "RESUME_MISSING", "message": "Upload your resume first"})
+
+
 @router.post("/match/score-job", response_model=Dict[str, Any])
 async def post_score_job(payload: ScoreJobRequest) -> Dict[str, Any]:
     """
-    POST /match/score-job — score one posting against the master resume
-    (data/resume/resume.md). Used by the Salvo engine for every scanned job.
+    POST /match/score-job — fit score of one posting against the master resume
+    (engine/data/resume/resume.md).
     """
     if len(payload.description) > 100_000:
         raise HTTPException(status_code=413, detail="description too long")
     try:
         result = score_job_for_master_resume(payload.model_dump())
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ResumeMissing:
+        raise _resume_missing() from None
     except Exception as exc:
         logger.exception("post_score_job failed: %s", exc)
         raise HTTPException(status_code=500, detail="Failed to score job") from exc
     return {"success": True, "data": result}
+
+
+class ScoreJobsItem(ScoreJobRequest):
+    url: str
+    description: str = Field("", max_length=100_000)
+
+
+class ScoreJobsRequest(BaseModel):
+    jobs: List[ScoreJobsItem] = Field(..., max_length=500)
+
+
+@router.post("/match/score-jobs", response_model=Dict[str, Any])
+async def post_score_jobs(payload: ScoreJobsRequest) -> Dict[str, Any]:
+    """POST /match/score-jobs — batch fit scores (max 500), results in request order."""
+    try:
+        h, fits = score_jobs_for_master_resume([j.model_dump() for j in payload.jobs])
+    except ResumeMissing:
+        raise _resume_missing() from None
+    except Exception as exc:
+        logger.exception("post_score_jobs failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Failed to score jobs") from exc
+    return {"success": True, "resume_hash": h, "data": [{"url": j.url, **f} for j, f in zip(payload.jobs, fits)]}
 
 
 class SparkBatchRequest(BaseModel):

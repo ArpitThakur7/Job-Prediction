@@ -1,6 +1,6 @@
 """
 Integration tests for the primary FastAPI backend (backend/main.py).
-Validates authentication, jobs listing/creation, real XGBoost resume-to-job matching,
+Validates authentication, jobs listing/creation, fit-score resume-to-job matching,
 Spark batch endpoint, and live dashboard statistics.
 """
 
@@ -86,10 +86,10 @@ class TestJobsEndpoints:
         assert data["posted_by"] == "recruiter@example.com"
 
 
-class TestMatchEndpointsWithXGBoost:
-    """Test matching endpoints powered by real XGBoost inference."""
+class TestMatchEndpoints:
+    """Test matching endpoints powered by the rules-based fit score."""
 
-    def test_match_resume_to_jobs_xgboost(self, app_client: TestClient):
+    def test_match_resume_to_jobs_fit_score(self, app_client: TestClient):
         payload = {
             "resume_id": "test_candidate_101",
             "top_k": 3,
@@ -104,11 +104,9 @@ class TestMatchEndpointsWithXGBoost:
             top_match = matches[0]
             assert "match_score" in top_match
             assert "raw_score" in top_match
-            assert "engine" in top_match
-            # Confirm real XGBoost engine was executed
-            assert top_match["engine"] in ["xgboost", "heuristic"]
-            assert "features" in top_match
-            assert "skill_overlap_count" in top_match["features"]
+            assert top_match["engine"] == "fit"
+            assert 0 <= top_match["fit_score"] <= 100
+            assert "skills" in top_match["parts"]
 
     def test_spark_batch_matching(self, app_client: TestClient):
         payload = {"sample_size": 5}
