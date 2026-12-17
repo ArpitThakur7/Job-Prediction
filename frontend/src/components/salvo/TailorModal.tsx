@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { salvoClient, SalvoJob, TailorResult } from "@/lib/salvoClient";
-import { useApp } from "@/context/AppContext";
+import Link from "next/link";
+import { X } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { salvoClient, SalvoApiError, SalvoJob, TailorResult } from "@/lib/salvoClient";
+import { jobScore } from "@/lib/jobScore";
+import AiReview from "@/components/score/AiReview";
 
 interface TailorModalProps {
   job: SalvoJob | null;
@@ -12,7 +15,6 @@ interface TailorModalProps {
 }
 
 export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }) => {
-  const { currentThemeColors } = useApp();
   const [mode, setMode] = useState<"api" | "manual">("api");
   const [loading, setLoading] = useState(false);
   const [prepLoading, setPrepLoading] = useState(false);
@@ -21,12 +23,15 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
   const [manualInputJson, setManualInputJson] = useState("");
   const [prepStatus, setPrepStatus] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resumeMissing, setResumeMissing] = useState(false);
+  const reduce = useReducedMotion();
 
   if (!isOpen || !job) return null;
 
   const handleRunTailor = async () => {
     setLoading(true);
     setError(null);
+    setResumeMissing(false);
     setResult(null);
 
     try {
@@ -43,7 +48,8 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
         setResult(res);
       }
     } catch (err: any) {
-      setError(err.message || "Failed to tailor resume");
+      if (err instanceof SalvoApiError && err.code === "RESUME_MISSING") setResumeMissing(true);
+      else setError(err.message || "Tailoring didn't finish. Try again.");
     } finally {
       setLoading(false);
     }
@@ -58,10 +64,10 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
       try {
         parsed = JSON.parse(manualInputJson);
       } catch {
-        throw new Error("Invalid JSON. Please ensure you pasted a valid JSON object matching the contract.");
+        throw new Error("That isn't valid JSON. Paste the whole object the chat returned, from the first { to the last }.");
       }
       const res = await salvoClient.tailorJob(job.url, { mode: "manual", manualJson: parsed });
-      if (!res.ok) throw new Error(res.error || "Failed to finalize manual tailoring");
+      if (!res.ok) throw new Error(res.error || "The pasted resume couldn't be turned into a PDF.");
       setResult(res);
       setManualPrompt(null);
     } catch (err: any) {
@@ -76,7 +82,7 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
     setError(null);
     try {
       const res = await salvoClient.prepJob(job.url);
-      if (!res.ok) throw new Error(res.error || "Failed to prep application");
+      if (!res.ok) throw new Error(res.error || "The application form didn't open.");
       setPrepStatus(res);
     } catch (err: any) {
       setError(err.message);
@@ -85,259 +91,190 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
     }
   };
 
+  const choice = (on: boolean) =>
+    on ? { borderColor: "var(--ink)", background: "var(--page)", boxShadow: "inset 0 0 0 1px var(--ink)" } : { borderColor: "var(--rule)" };
+  const review = result?.meta?.review;
+
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md overflow-y-auto">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.95 }}
-          className="relative w-full max-w-2xl p-6 rounded-2xl border shadow-2xl overflow-hidden my-8"
-          style={{
-            backgroundColor: currentThemeColors.panelBg || "rgba(15, 23, 42, 0.95)",
-            borderColor: currentThemeColors.panelBorder || "rgba(255, 255, 255, 0.15)",
-            color: currentThemeColors.textColor || "#F8FAFC",
-          }}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-white/10">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🎯</span>
-                <h3 className="font-bold text-lg">{job.title}</h3>
-              </div>
-              <p className="text-xs text-slate-400 font-mono">{job.company} · {job.location || "Remote"}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
-            >
-              ✕
-            </button>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#13263A]/40 p-4" onClick={() => !loading && onClose()}>
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tailor-title"
+        onClick={(e) => e.stopPropagation()}
+        initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+        className="relative my-8 w-full max-w-2xl rounded-[20px] bg-white p-6"
+      >
+        <div className="flex items-start justify-between gap-4 border-b pb-4" style={{ borderColor: "var(--rule)" }}>
+          <div className="min-w-0">
+            <h2 id="tailor-title" className="m-0 text-[30px] font-extrabold leading-none">
+              Tailor your resume
+            </h2>
+            <p className="m-0 mt-1.5 truncate" style={{ color: "var(--muted)" }} title={`${job.title} at ${job.company}`}>
+              For {job.title} at {job.company}
+            </p>
           </div>
+          <button type="button" onClick={onClose} className="icon-btn !h-11 !w-11" aria-label="Close">
+            <X size={18} aria-hidden />
+          </button>
+        </div>
 
-          {/* Mode Switcher */}
-          {!result && !manualPrompt && (
-            <div className="my-5">
-              <label className="block text-xs font-mono font-medium text-slate-400 mb-2">TAILORING ENGINE MODE</label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setMode("api")}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    mode === "api"
-                      ? "border-cyan-400 bg-cyan-500/15 shadow-[0_0_15px_rgba(6,182,212,0.2)]"
-                      : "border-white/10 bg-white/5 hover:bg-white/10"
-                  }`}
-                >
-                  <div className="font-bold text-xs flex items-center gap-1.5 mb-1 text-cyan-300">
-                    <span>⚡</span> API Mode (Automated)
-                  </div>
-                  <p className="text-[11px] text-slate-400">Claude Haiku / Gemini Flash via API key (~$0.02)</p>
+        {!result && !manualPrompt && (
+          <div className="my-5">
+            <fieldset className="border-0 p-0">
+              <legend className="mb-2 font-semibold">How to write it</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button type="button" aria-pressed={mode === "api"} onClick={() => setMode("api")} className="rounded-xl border p-3 text-left" style={choice(mode === "api")}>
+                  <b className="block font-semibold">Automatically</b>
+                  <span className="text-[13px]" style={{ color: "var(--muted)" }}>
+                    Uses your Anthropic or Gemini key. About two cents a resume.
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("manual")}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    mode === "manual"
-                      ? "border-emerald-400 bg-emerald-500/15 shadow-[0_0_15px_rgba(16,185,129,0.2)]"
-                      : "border-white/10 bg-white/5 hover:bg-white/10"
-                  }`}
-                >
-                  <div className="font-bold text-xs flex items-center gap-1.5 mb-1 text-emerald-300">
-                    <span>🆓</span> Manual Mode (Zero-Cost)
-                  </div>
-                  <p className="text-[11px] text-slate-400">Copy system prompt to any free chat & paste back JSON</p>
+                <button type="button" aria-pressed={mode === "manual"} onClick={() => setMode("manual")} className="rounded-xl border p-3 text-left" style={choice(mode === "manual")}>
+                  <b className="block font-semibold">With a free chat</b>
+                  <span className="text-[13px]" style={{ color: "var(--muted)" }}>
+                    Copy a prompt into any AI chat and paste its answer back.
+                  </span>
                 </button>
               </div>
+            </fieldset>
+            <p className="m-0 mt-4 text-[14px]" style={{ color: "var(--muted)" }}>
+              The rewrite only uses what&apos;s in your resume and portfolio. It can reword and reorder to match the job, but it can&apos;t add employers, titles, dates or skills you don&apos;t have.
+            </p>
+          </div>
+        )}
 
-              <div className="mt-4 p-3.5 rounded-xl border border-white/5 bg-black/20 text-xs text-slate-300 space-y-1.5">
-                <div className="font-bold text-cyan-400 flex items-center gap-1.5 font-mono">
-                  <span>🛡️</span> Truth-Bounded Guarantee
-                </div>
-                <p className="text-[11px] leading-relaxed text-slate-400">
-                  The LLM sees only your master resume and verified facts in portfolio.yaml. It may re-emphasize and align wording with the JD, but can NEVER invent employers, titles, dates, or skills.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Manual Mode Prompt Viewer */}
-          {manualPrompt && (
-            <div className="my-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-emerald-400 font-bold">1. Copy Prompt to any Free Chat</span>
+        {manualPrompt && (
+          <div className="my-5 space-y-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <label htmlFor="manual-prompt" className="font-semibold">
+                  1. Copy this prompt into a free AI chat
+                </label>
                 <button
+                  type="button"
                   onClick={() => navigator.clipboard.writeText(`${manualPrompt.systemPrompt}\n\n${manualPrompt.jdText}`)}
-                  className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-mono transition-colors"
+                  className="btn-line min-h-[40px] !py-1.5 text-[14px]"
                 >
-                  📋 Copy Full Prompt
+                  Copy prompt
                 </button>
               </div>
               <textarea
+                id="manual-prompt"
                 readOnly
                 value={`${manualPrompt.systemPrompt}\n\n${manualPrompt.jdText}`}
-                className="w-full h-32 p-2.5 text-[10px] font-mono rounded-lg bg-black/40 border border-white/10 text-slate-300 resize-none"
+                className="h-32 w-full resize-none rounded-lg border p-2.5 font-mono text-[12px]"
+                style={{ borderColor: "var(--rule)", background: "var(--page)" }}
               />
-              <div className="pt-2">
-                <span className="text-xs font-mono text-emerald-400 font-bold block mb-1">2. Paste Back Structured JSON</span>
-                <textarea
-                  placeholder='Paste { "resume": {...}, "coverLetter": "...", "keywordReport": {...} } here'
-                  value={manualInputJson}
-                  onChange={(e) => setManualInputJson(e.target.value)}
-                  className="w-full h-28 p-2.5 text-xs font-mono rounded-lg bg-black/40 border border-white/10 text-slate-200 focus:border-emerald-400 focus:outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  onClick={() => setManualPrompt(null)}
-                  className="px-3 py-1.5 rounded-lg border border-white/10 text-xs font-mono"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleFinalizeManual}
-                  disabled={loading || !manualInputJson.trim()}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs font-mono disabled:opacity-50"
-                >
-                  {loading ? "Compiling ATS PDF..." : "Compile & Guard Resume"}
-                </button>
-              </div>
             </div>
-          )}
+            <div>
+              <label htmlFor="manual-json" className="mb-2 block font-semibold">
+                2. Paste the chat&apos;s answer here
+              </label>
+              <textarea
+                id="manual-json"
+                placeholder='{ "resume": {...}, "coverLetter": "...", "keywordReport": {...} }'
+                value={manualInputJson}
+                onChange={(e) => setManualInputJson(e.target.value)}
+                className="h-28 w-full rounded-lg border p-2.5 font-mono text-[13px]"
+                style={{ borderColor: "var(--rule)" }}
+              />
+            </div>
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setManualPrompt(null)} className="btn-line min-h-[44px]">
+                Back
+              </button>
+              <button type="button" onClick={handleFinalizeManual} disabled={loading || !manualInputJson.trim()} className="btn-ink min-h-[44px] disabled:opacity-50">
+                {loading ? "Making the PDF" : "Make the PDF"}
+              </button>
+            </div>
+          </div>
+        )}
 
-          {/* Result View */}
-          {result && result.meta && (
-            <div className="my-4 space-y-4">
-              <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-emerald-400 text-sm flex items-center gap-1.5">
-                    <span>✨</span> Tailored ATS Resume Ready
-                  </span>
-                  <span className="text-xs font-mono text-slate-400">
-                    Single Page: {result.meta.pageCount === 1 ? "✅ Passed (1 page)" : `⚠️ ${result.meta.pageCount} pages`}
-                  </span>
-                </div>
+        {result && result.meta && (
+          <div className="my-5 space-y-5">
+            <div>
+              <h3 className="m-0 mb-1 text-[24px] font-extrabold leading-none">Your tailored resume is ready</h3>
+              <p className="m-0" style={{ color: "var(--muted)" }}>
+                {result.meta.pageCount === 1 ? "It fits on one page." : `It runs to ${result.meta.pageCount} pages; one page reads better for most roles.`}{" "}
+                {result.meta.truthReport &&
+                  (result.meta.truthReport.verified
+                    ? "Every claim matches your resume."
+                    : `${result.meta.truthReport.violations.length} claims that weren't in your resume were removed.`)}
+              </p>
+            </div>
 
-                {/* Truth Guard Status */}
-                {result.meta.truthReport && (
-                  <div className="text-[11px] font-mono text-slate-300 py-1 border-t border-white/5 mt-2">
-                    {result.meta.truthReport.verified ? (
-                      <span className="text-emerald-400">✓ All claims verified against master fact bank.</span>
-                    ) : (
-                      <span className="text-amber-400">
-                        ⚠️ Sanitized {result.meta.truthReport.violations.length} ungrounded assertions.
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Keyword Gap Report */}
-              <div className="p-3.5 rounded-xl border border-white/10 bg-black/20 text-xs">
-                <h4 className="font-mono font-bold text-slate-300 mb-2">ATS KEYWORD GAP REPORT</h4>
-                <div className="space-y-2">
+            {(result.meta.keywordReport?.matched?.length > 0 || result.meta.keywordReport?.missing?.length > 0) && (
+              <div className="grid gap-3 text-[14px] sm:grid-cols-2">
+                {result.meta.keywordReport?.matched?.length > 0 && (
                   <div>
-                    <span className="text-[10px] font-mono text-emerald-400 block mb-1">
-                      MATCHED ({result.meta.keywordReport?.matched?.length || 0})
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      {result.meta.keywordReport?.matched?.map((k, i) => (
-                        <span key={i} className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
-                          {k}
-                        </span>
-                      ))}
-                    </div>
+                    <b className="mb-1 block font-semibold">Job keywords your resume now covers</b>
+                    <span style={{ color: "var(--muted)" }}>{result.meta.keywordReport.matched.join(", ")}</span>
                   </div>
-                  {result.meta.keywordReport?.missing?.length > 0 && (
-                    <div>
-                      <span className="text-[10px] font-mono text-amber-400 block mb-1">
-                        HONEST SKILL GAPS ({result.meta.keywordReport?.missing?.length || 0})
-                      </span>
-                      <div className="flex flex-wrap gap-1">
-                        {result.meta.keywordReport?.missing?.map((k, i) => (
-                          <span key={i} className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                            {k}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Golden Rule Assisted Apply Box */}
-              <div className="p-4 rounded-xl border border-cyan-500/30 bg-cyan-950/20 text-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="font-bold text-cyan-300 text-sm flex items-center gap-1.5 font-mono">
-                    <span>🤖</span> Assisted Form Pre-filler (Playwright)
+                )}
+                {result.meta.keywordReport?.missing?.length > 0 && (
+                  <div>
+                    <b className="mb-1 block font-semibold">Asked for, but not in your experience</b>
+                    <span style={{ color: "var(--muted)" }}>{result.meta.keywordReport.missing.join(", ")}</span>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded border border-cyan-500/30 text-cyan-300 bg-cyan-500/10">
-                    GOLDEN RULE PROTECTED
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Playwright will open a visible Chromium browser on your machine, navigate to the application, fill your contact info, attach your tailored PDF, and <strong>STOP</strong>.
-                  <span className="text-amber-300 font-bold block mt-1">
-                    It will NEVER click Submit. Subjective screening questions and final submission belong to you.
-                  </span>
-                </p>
-
-                {prepStatus ? (
-                  <div className="p-3 rounded-lg bg-black/40 border border-emerald-500/30 text-xs">
-                    <span className="font-bold text-emerald-400 block mb-1">
-                      ✅ Form Pre-filled: {prepStatus.filled?.join(", ") || "Fields populated"}
-                    </span>
-                    <p className="text-[11px] text-slate-300">{prepStatus.notice}</p>
-                    {prepStatus.needsReview?.length > 0 && (
-                      <div className="mt-2 text-[10px] text-amber-400">
-                        Requires your answer: {prepStatus.needsReview.join(", ")}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    onClick={handleLaunchPrep}
-                    disabled={prepLoading}
-                    className="w-full py-2.5 rounded-xl font-bold font-mono text-xs bg-cyan-500 hover:bg-cyan-400 text-black shadow-lg transition-all"
-                  >
-                    {prepLoading ? "Launching Playwright Chromium..." : "Launch Application Pre-fill (Never Submits)"}
-                  </button>
                 )}
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Error Message */}
-          {error && (
-            <div className="my-3 p-3 rounded-xl border border-red-500/30 bg-red-950/20 text-xs text-red-300 font-mono">
-              ❌ {error}
-            </div>
-          )}
+            {review && (
+              <div className="border-t pt-4" style={{ borderColor: "var(--rule)" }}>
+                <AiReview url={job.url} ruleScore={jobScore(job)} initial={review} />
+              </div>
+            )}
 
-          {/* Initial Actions */}
-          {!result && !manualPrompt && (
-            <div className="flex justify-end gap-3 pt-3 border-t border-white/10">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-mono text-slate-300 border border-white/10 hover:bg-white/5"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={handleRunTailor}
-                disabled={loading}
-                className="px-5 py-2 rounded-xl text-xs font-mono font-bold bg-cyan-500 hover:bg-cyan-400 text-black shadow-[0_0_20px_rgba(6,182,212,0.4)] disabled:opacity-50"
-              >
-                {loading ? "Generating Truth-Bounded Resume..." : "Tailor Resume"}
-              </button>
+            <div className="space-y-3 border-t pt-4" style={{ borderColor: "var(--rule)" }}>
+              <h3 className="m-0 text-[22px] font-extrabold leading-none">Fill in the application form</h3>
+              <p className="m-0 text-[14px]" style={{ color: "var(--muted)" }}>
+                Opens the form in a browser window, fills in your details and attaches this PDF, then stops. It never presses submit: questions only you can answer, and the final submit, stay with you.
+              </p>
+              {prepStatus ? (
+                <div role="status" className="rounded-xl border p-3 text-[14px]" style={{ borderColor: "var(--band-good)" }}>
+                  <b className="block font-semibold">Filled in: {prepStatus.filled?.join(", ") || "your details"}</b>
+                  {prepStatus.notice && <p className="m-0 mt-1">{prepStatus.notice}</p>}
+                  {prepStatus.needsReview?.length > 0 && <p className="m-0 mt-1">Still needs your answer: {prepStatus.needsReview.join(", ")}</p>}
+                </div>
+              ) : (
+                <button type="button" onClick={handleLaunchPrep} disabled={prepLoading} className="btn-ink min-h-[44px] disabled:opacity-60">
+                  {prepLoading ? "Opening the form" : "Open and fill in the form"}
+                </button>
+              )}
             </div>
-          )}
-        </motion.div>
-      </div>
-    </AnimatePresence>
+          </div>
+        )}
+
+        {resumeMissing && (
+          <p role="alert" className="my-3 rounded-xl border p-3" style={{ borderColor: "var(--band-fair)", background: "#FFF6E6" }}>
+            Upload your resume first, so there&apos;s something to tailor.{" "}
+            <Link href="/analyzer" className="font-semibold underline underline-offset-4">
+              Upload resume
+            </Link>
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="my-3 rounded-xl border p-3" style={{ borderColor: "#D92D20", background: "#FEF3F2" }}>
+            {error}
+          </p>
+        )}
+
+        {!result && !manualPrompt && (
+          <div className="flex justify-end gap-3 border-t pt-4" style={{ borderColor: "var(--rule)" }}>
+            <button type="button" onClick={onClose} className="btn-line min-h-[44px]">
+              Close
+            </button>
+            <button type="button" onClick={handleRunTailor} disabled={loading} className="btn-ink min-h-[44px] disabled:opacity-60">
+              {loading ? "Writing your resume" : "Tailor resume"}
+            </button>
+          </div>
+        )}
+      </motion.div>
+    </div>
   );
 };
 

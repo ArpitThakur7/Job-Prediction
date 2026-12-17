@@ -42,11 +42,11 @@ export const JobRowList: React.FC<JobRowListProps> = ({ jobs, onSelectJob, onApp
             >
               <Star size={18} aria-hidden fill={isSaved ? "var(--band-fair)" : "none"} color={isSaved ? "#9A6408" : "currentColor"} />
             </button>
-            <button type="button" onClick={() => onSelectJob(job)} className="min-h-[44px] px-3 text-[14px] font-semibold underline underline-offset-4">
+            <button type="button" onClick={() => onSelectJob(job)} aria-label={`Details for ${job.title} at ${job.company}`} className="min-h-[44px] px-3 text-[14px] font-semibold underline underline-offset-4">
               Details
             </button>
             {onApplyClick && (
-              <button type="button" onClick={() => onApplyClick(job)} className="btn-ink min-h-[40px] !px-4 !py-2 text-[14px]">
+              <button type="button" onClick={() => onApplyClick(job)} aria-label={`Apply to ${job.title} at ${job.company}`} className="btn-ink min-h-[40px] !px-4 !py-2 text-[14px]">
                 Apply
               </button>
             )}

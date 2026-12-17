@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Download, FileText, LayoutGrid, List, NotebookPen, RefreshCw, Search, X } from "lucide-react";
 import { salvoClient, ApplicationRecord, SalvoApiError } from "@/lib/salvoClient";
-import { fitColor } from "@/lib/jobScore";
+import { bandBadgeStyle, bandFor } from "@/lib/jobScore";
 import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
 import { useToast } from "@/context/ToastContext";
 import { playPixelFx, PixelFxKind } from "@/components/fx/pixelFx";
@@ -13,13 +13,13 @@ type Status = ApplicationRecord["status"];
 
 // Every status the engine accepts (engine/lib/sheet-columns.mjs), in pipeline order.
 const STAGES: { key: Status; label: string; color: string }[] = [
-  { key: "discovered", label: "Discovered", color: "var(--ink-muted)" },
-  { key: "prepared", label: "Prepared", color: "var(--fit-mid)" },
-  { key: "applied", label: "Applied", color: "var(--signal)" },
+  { key: "discovered", label: "Discovered", color: "var(--band-below)" },
+  { key: "prepared", label: "Prepared", color: "var(--band-fair)" },
+  { key: "applied", label: "Applied", color: "var(--band-strong)" },
   { key: "interview", label: "Interview", color: "var(--ink)" },
-  { key: "offer", label: "Offer", color: "var(--fit-high)" },
-  { key: "rejected", label: "Rejected", color: "var(--fit-low)" },
-  { key: "closed", label: "Closed", color: "var(--fit-low)" },
+  { key: "offer", label: "Offer", color: "var(--band-good)" },
+  { key: "rejected", label: "Rejected", color: "var(--muted)" },
+  { key: "closed", label: "Closed", color: "var(--muted)" },
 ];
 
 const FX_FOR: Partial<Record<Status, PixelFxKind>> = { applied: "applied", interview: "interview", offer: "offer", rejected: "closed", closed: "closed" };
@@ -92,7 +92,7 @@ export default function ApplicationsTrackerPage() {
     const before = all.find((a) => a.url === url);
     if (!before || statusOf(before) === next) return;
     // Moving to Applied stamps today's date once, so the sheet records when it went out.
-    const stamp = next === "applied" && !before.appliedOn ? new Date().toISOString().slice(0, 10) : null;
+    const stamp = next === "applied" && !before.appliedOn ? new Date().toLocaleDateString("en-CA") : null;
     patchLocal(url, { status: next, ...(stamp ? { appliedOn: stamp } : {}) });
     const fx = FX_FOR[next];
     if (fx) requestAnimationFrame(() => playPixelFx(fx, document.querySelector(`[data-app="${CSS.escape(url)}"]`), false));
@@ -135,14 +135,14 @@ export default function ApplicationsTrackerPage() {
                   <button
                     onClick={() => setStage(on ? null : s.key)}
                     aria-pressed={on}
-                    className="w-full text-left px-3 sm:px-4 py-4 transition-colors"
+                    className="w-full min-h-[44px] text-left px-3 sm:px-4 py-4 transition-colors"
                     style={on ? { background: "var(--ink)", color: "var(--paper)" } : undefined}
                   >
                     <span className="flex items-center gap-1.5 font-mono-label" style={{ color: on ? "inherit" : "var(--ink-muted)" }}>
                       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: on ? "currentColor" : s.color }} />
                       {s.label}
                     </span>
-                    <span className="block font-display text-4xl font-light tabular mt-2 leading-none">{loading ? "—" : counts[s.key]}</span>
+                    <span className="block font-display text-4xl font-black tabular mt-2 leading-none">{loading ? "—" : counts[s.key]}</span>
                   </button>
                 </li>
               );
@@ -207,11 +207,11 @@ export default function ApplicationsTrackerPage() {
             ))}
           </div>
         ) : all.length === 0 ? (
-          <Empty title="Nothing tracked yet." body="Every scan adds the jobs it keeps to this tracker. Run one and they'll show up here as Discovered.">
-            <Link href="/jobs?scan=1" className="btn-ink">Scan the boards</Link>
+          <Empty title="Nothing tracked yet" body="Every scan adds the jobs it keeps to this tracker. Run one and they'll show up here as Discovered.">
+            <Link href="/jobs?scan=1" className="btn-ink min-h-[44px] no-underline">Scan job boards</Link>
           </Empty>
         ) : shown.length === 0 ? (
-          <Empty title="No matches." body={q ? `Nothing in this sheet matches “${search.trim()}”.` : "No applications at this stage yet."}>
+          <Empty title="No matches" body={q ? `Nothing in this sheet matches “${search.trim()}”.` : "No applications at this stage yet."}>
             <button onClick={() => { setSearch(""); setStage(null); }} className="btn-line">Clear filters</button>
           </Empty>
         ) : view === "board" ? (
@@ -245,8 +245,8 @@ function Board({ apps, only, ...actions }: { apps: ApplicationRecord[]; only: St
           <section
             key={s.key}
             aria-label={s.label}
-            className="snap-start flex flex-col rounded-[6px] border min-h-[320px] transition-colors"
-            style={{ borderColor: over === s.key ? "var(--ink)" : "var(--line)", background: over === s.key ? "color-mix(in srgb, var(--ink) 4%, transparent)" : undefined }}
+            className="snap-start flex flex-col rounded-[14px] border min-h-[320px] transition-colors"
+            style={{ borderColor: over === s.key ? "var(--ink)" : "var(--rule)", background: over === s.key ? "#F3F7FA" : "var(--panel)" }}
             onDragOver={(e) => {
               e.preventDefault();
               setOver(s.key);
@@ -262,7 +262,7 @@ function Board({ apps, only, ...actions }: { apps: ApplicationRecord[]; only: St
             }}
           >
             <header className="flex items-center justify-between px-3 py-2.5 border-b" style={{ borderColor: "var(--line)" }}>
-              <h2 className="font-mono-label flex items-center gap-2" style={{ color: "var(--ink)" }}>
+              <h2 className="m-0 flex items-center gap-2 font-sans text-[15px] font-semibold" style={{ color: "var(--ink)" }}>
                 <span className="w-2 h-2 rounded-full" style={{ background: s.color }} />
                 {s.label}
               </h2>
@@ -299,8 +299,8 @@ function Card({ app, editing, setEditing, moveTo, saveNote }: { app: Application
         e.dataTransfer.setData("text/plain", app.url);
         e.dataTransfer.effectAllowed = "move";
       }}
-      className="relative rounded-[4px] border p-3 pl-4 space-y-2 cursor-grab active:cursor-grabbing"
-      style={{ background: "var(--paper-2)", borderColor: "var(--line)" }}
+      className="relative rounded-[10px] border p-3 pl-4 space-y-2 cursor-grab active:cursor-grabbing"
+      style={{ background: "var(--page)", borderColor: "var(--rule)" }}
     >
       <span aria-hidden className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r" style={{ background: color }} />
       <div className="flex items-start gap-3">
@@ -308,7 +308,7 @@ function Card({ app, editing, setEditing, moveTo, saveNote }: { app: Application
           <h3 className="font-semibold text-[15px] leading-snug line-clamp-2" title={app.title}>{app.title}</h3>
           <p className="text-sm truncate" style={{ color: "var(--ink-muted)" }} title={app.company}>{app.company}</p>
         </div>
-        <span className="font-display text-2xl font-light tabular leading-none shrink-0" style={{ color: fitColor(fit) }} title={`Fit ${fit} out of 100`}>
+        <span className="shrink-0 rounded-md px-1.5 py-1 font-display text-[20px] font-black tabular leading-none" style={bandBadgeStyle(bandFor(fit))} title={`Fit ${fit} out of 100`}>
           {fit}
         </span>
       </div>
@@ -350,7 +350,9 @@ function ListView({ apps, editing, setEditing, moveTo, saveNote }: { apps: Appli
             const fit = fitOf(a);
             return (
               <tr key={a.url} data-app={a.url} className="match-row align-top border-b" style={{ borderColor: "var(--line)" }}>
-                <td className="py-3 px-3 font-display text-2xl font-light tabular leading-none" style={{ color: fitColor(fit) }}>{fit}</td>
+                <td className="py-3 px-3">
+                  <span className="inline-block rounded-md px-1.5 py-1 font-display text-[20px] font-black tabular leading-none" style={bandBadgeStyle(bandFor(fit))}>{fit}</span>
+                </td>
                 <td className="py-3 px-3 max-w-[280px]">
                   <span className="block font-semibold leading-snug line-clamp-2" title={a.title}>{a.title}</span>
                   <span className="block truncate" style={{ color: "var(--ink-muted)" }} title={a.company}>{a.company}</span>
@@ -358,7 +360,7 @@ function ListView({ apps, editing, setEditing, moveTo, saveNote }: { apps: Appli
                 <td className="py-3 px-3">
                   <StatusSelect value={statusOf(a)} onChange={(s) => moveTo(a.url, s)} label={`Stage for ${a.title} at ${a.company}`} />
                 </td>
-                <td className="py-3 px-3 whitespace-nowrap tabular" style={{ color: "var(--ink-muted)" }}>{shortDate(a.appliedOn) || "—"}</td>
+                <td className="py-3 px-3 whitespace-nowrap tabular" style={{ color: "var(--ink-muted)" }}>{shortDate(a.appliedOn) || "Not yet"}</td>
                 <td className="py-3 px-3 max-w-[180px]" style={{ color: "var(--ink-muted)" }}>
                   <span className="line-clamp-2">{a.location || "Not listed"}</span>
                 </td>
@@ -390,7 +392,7 @@ function Meta({ app }: { app: ApplicationRecord }) {
   if (!parts.length) return null;
   return (
     <p className="text-xs line-clamp-1" style={{ color: "var(--ink-muted)" }}>
-      {parts.join(" · ")}
+      {parts.join(", ")}
     </p>
   );
 }
@@ -453,7 +455,7 @@ function NoteEditor({ initial, onSave, onCancel }: { initial: string; onSave: (t
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onSave(text.trim());
         }}
         aria-label="Note"
-        placeholder="Who you talked to, what's next…"
+        placeholder="Who you talked to, what's next"
         className="w-full rounded-[4px] border bg-transparent p-2 text-[13px] leading-snug outline-none focus-visible:border-[var(--ink)] resize-y"
         style={{ borderColor: "var(--line)" }}
       />
@@ -493,7 +495,7 @@ function Segmented({ label, value, onChange, options }: { label: string; value: 
 function Empty({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   return (
     <div className="py-16 max-w-md space-y-3">
-      <p className="font-display text-3xl">{title}</p>
+      <p className="m-0 font-display text-[32px] font-extrabold">{title}</p>
       <p style={{ color: "var(--ink-muted)" }}>{body}</p>
       <div className="pt-2">{children}</div>
     </div>
