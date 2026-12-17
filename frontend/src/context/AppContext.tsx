@@ -62,6 +62,8 @@ export const cityColors: ThemeColors = {
 
 interface AppContextType {
   token: string | null;
+  /** True once the saved sign-in has been read from localStorage (avoids showing the landing page to signed-in users for a frame). */
+  authReady: boolean;
   user: any | null;
   resumeId: string | null;
   resumeData: any | null;
@@ -99,6 +101,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   const [token, setTokenState] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [user, setUserState] = useState<any | null>(null);
   const [resumeId, setResumeIdState] = useState<string | null>(null);
   const [resumeData, setResumeDataState] = useState<any | null>(null);
@@ -144,6 +147,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const h = localStorage.getItem("chatHistory");
         if (h) setChatHistoryState(JSON.parse(h));
       } catch (_) {}
+      setAuthReady(true);
     }
     
     refreshDiagnostics();
@@ -285,6 +289,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         token,
+        authReady,
         user,
         resumeId,
         resumeData,

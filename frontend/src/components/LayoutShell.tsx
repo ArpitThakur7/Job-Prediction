@@ -79,32 +79,37 @@ function isActive(pathname: string, href: string) {
 
 export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
-  const { infraStatus, user, logout, currentThemeColors } = useApp();
+  const { infraStatus, user, token, authReady, logout } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
+
+  // Signed out, the home page is the full-width city landing with its own top bar.
+  if (pathname === "/" && authReady && !token) return <>{children}</>;
+  // Until the saved sign-in is read, show nothing at "/" rather than the wrong layout.
+  if (pathname === "/" && !authReady) return <div className="min-h-screen" />;
 
   const title = pathname.startsWith("/jobs/") ? "Job details" : pageTitles[pathname];
   const moreActive = mobileMore.some((i) => isActive(pathname, i.href));
 
   return (
-    <div className="relative flex min-h-screen overflow-x-clip" style={{ color: "var(--theme-text, #0F172A)" }}>
+    <div className="relative flex min-h-screen overflow-x-clip" style={{ color: "var(--ink)" }}>
       {/* Desktop sidebar */}
-      <aside className="hidden min-[821px]:flex sticky top-0 h-screen w-[232px] shrink-0 z-20 border-r" style={{ borderColor: "var(--line)" }}>
+      <aside className="hidden min-[821px]:flex sticky top-0 h-screen w-[232px] shrink-0 z-20 border-r" style={{ borderColor: "var(--rule)", background: "var(--panel)" }}>
         <div className="flex flex-col w-full px-4 py-5">
           <Link href="/" className="flex items-center gap-2.5 px-2 pb-7">
             <FletchMark />
-            <span className="font-display text-[24px] font-semibold leading-none italic">Fletch</span>
+            <span className="font-display text-[28px] font-black leading-none">Fletch</span>
           </Link>
 
           <nav className="flex-1 overflow-y-auto space-y-5 pr-1" aria-label="Main">
             {navGroups.map((group) => (
               <div key={group.label}>
-                <p className="font-mono-label px-3 mb-2" style={{ color: "var(--theme-text-muted)" }}>
+                <p className="px-3 mb-1.5 text-[13px] font-medium" style={{ color: "var(--muted)" }}>
                   {group.label}
                 </p>
                 <ul className="space-y-0.5">
                   {group.items.map((item) => (
                     <li key={item.href}>
-                      <SideLink item={item} active={isActive(pathname, item.href)} color={currentThemeColors.primary} />
+                      <SideLink item={item} active={isActive(pathname, item.href)} />
                     </li>
                   ))}
                 </ul>
@@ -114,7 +119,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
 
           <div className="pt-3 mt-3 space-y-0.5 border-t" style={{ borderColor: "var(--glass-line)" }}>
             {footerNav.map((item) => (
-              <SideLink key={item.href} item={item} active={isActive(pathname, item.href)} color={currentThemeColors.primary} />
+              <SideLink key={item.href} item={item} active={isActive(pathname, item.href)} />
             ))}
             <div className="flex items-center justify-between gap-2 px-2 pt-3">
               <ServiceStatus status={infraStatus} />
@@ -141,7 +146,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
             <Link href="/" className="min-[821px]:hidden flex items-center gap-2 mr-1" aria-label="Fletch home">
               <FletchMark />
             </Link>
-            {title && <h1 className="font-display text-2xl sm:text-3xl font-medium truncate">{title}</h1>}
+            {title && <h1 className="font-display text-3xl sm:text-4xl font-extrabold truncate">{title}</h1>}
           </div>
           <div className="flex items-center gap-2">
             <div className="hidden sm:block">
@@ -181,8 +186,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
             <Link
               key={item.href}
               href={item.href}
-              className="flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-semibold min-w-[56px]"
-              style={{ color: active ? currentThemeColors.primary : "var(--theme-text-muted)" }}
+              className="flex flex-col items-center justify-center gap-0.5 px-3 py-1 text-[12px] font-semibold min-w-[56px] min-h-[44px]"
+              style={{ color: active ? "var(--ink)" : "var(--muted)" }}
               aria-current={active ? "page" : undefined}
             >
               <Icon size={20} strokeWidth={active ? 2.4 : 1.8} />
@@ -192,8 +197,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
         })}
         <button
           onClick={() => setMoreOpen(true)}
-          className="flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-semibold min-w-[56px]"
-          style={{ color: moreActive ? currentThemeColors.primary : "var(--theme-text-muted)" }}
+          className="flex flex-col items-center justify-center gap-0.5 px-3 py-1 text-[12px] font-semibold min-w-[56px] min-h-[44px]"
+          style={{ color: moreActive ? "var(--ink)" : "var(--muted)" }}
           aria-expanded={moreOpen}
         >
           <Menu size={20} />
@@ -210,7 +215,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
             aria-label="More pages"
           >
             <div className="flex items-center justify-between">
-              <span className="font-display text-lg font-bold">More</span>
+              <span className="font-display text-2xl font-extrabold">More</span>
               <button onClick={() => setMoreOpen(false)} className="p-2 rounded-full hover:bg-black/5" aria-label="Close">
                 <X size={18} />
               </button>
@@ -225,10 +230,10 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
                     href={item.href}
                     onClick={() => setMoreOpen(false)}
                     className="glass rounded-2xl p-3 flex flex-col gap-1"
-                    style={active ? { borderColor: currentThemeColors.primary } : undefined}
+                    style={active ? { borderColor: "var(--ink)" } : undefined}
                   >
                     <span className="flex items-center gap-2 font-semibold text-sm">
-                      <Icon size={16} style={{ color: currentThemeColors.primary }} />
+                      <Icon size={16} />
                       {item.name}
                     </span>
                     {item.desc && <span className="text-xs" style={{ color: "var(--theme-text-muted)" }}>{item.desc}</span>}
@@ -243,16 +248,16 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 };
 
-function SideLink({ item, active, color }: { item: NavItem; active: boolean; color: string }) {
+function SideLink({ item, active }: { item: NavItem; active: boolean }) {
   const Icon = item.icon;
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className="relative flex items-center gap-3 px-3 py-2 rounded-[6px] text-[15px] font-medium transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
-      style={active ? { color: "var(--theme-text)", fontWeight: 650 } : { color: "var(--theme-text-muted)" }}
+      className="relative flex items-center gap-3 px-3 min-h-[44px] rounded-[8px] text-[15px] transition-colors hover:bg-[var(--page)]"
+      style={active ? { color: "var(--ink)", fontWeight: 600, background: "var(--page)" } : { color: "var(--muted)", fontWeight: 500 }}
     >
-      {active && <span aria-hidden className="absolute -left-4 top-1/2 -translate-y-1/2 w-[3px] h-5" style={{ background: color }} />}
+      {active && <span aria-hidden className="absolute -left-4 top-1/2 -translate-y-1/2 w-[3px] h-6" style={{ background: "var(--ink)" }} />}
       <Icon size={17} strokeWidth={active ? 2.2 : 1.7} />
       {item.name}
     </Link>
@@ -265,14 +270,14 @@ function ServiceStatus({ status, compact = false }: { status: Infra; compact?: b
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const services: [string, boolean][] = [
-    ["Prediction API", status.backend],
+    ["Scoring API", status.backend],
     ["Database", status.mongodb],
     ["Vector search", status.pinecone],
     ["AI writer", status.groq],
   ];
   const up = services.filter(([, ok]) => ok).length;
   const allUp = up === services.length;
-  const color = allUp ? "var(--fit-high)" : up === 0 ? "#E5484D" : "var(--fit-mid)";
+  const color = allUp ? "var(--band-good)" : up === 0 ? "#D92D20" : "var(--band-fair)";
 
   useEffect(() => {
     if (!open) return;
@@ -299,13 +304,13 @@ function ServiceStatus({ status, compact = false }: { status: Infra; compact?: b
           {services.map(([name, ok]) => (
             <div key={name} className="flex items-center justify-between">
               <span>{name}</span>
-              <span className="text-xs font-semibold" style={{ color: ok ? "var(--fit-high)" : "#E5484D" }}>
+              <span className="text-xs font-semibold" style={{ color: ok ? "#1B7A4E" : "#B42318" }}>
                 {ok ? "Running" : "Offline"}
               </span>
             </div>
           ))}
           {!allUp && (
-            <Link href="/settings" className="block pt-2 text-xs font-semibold" style={{ color: "var(--theme-primary)" }}>
+            <Link href="/settings" className="block pt-2 text-xs font-semibold" style={{ color: "var(--band-strong-text)" }}>
               Open settings to fix
             </Link>
           )}
@@ -322,7 +327,7 @@ function FletchMark() {
       <rect width="32" height="32" rx="6" fill="var(--ink)" />
       <path d="M8 24 24 8" stroke="var(--paper)" strokeWidth="2" strokeLinecap="round" />
       <path d="M18.5 8H24v5.5" stroke="var(--paper)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M8 24v-5l3 2M8 24h5l-2-3" stroke="var(--signal)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M8 24v-5l3 2M8 24h5l-2-3" stroke="var(--band-strong)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </svg>
   );
 }
