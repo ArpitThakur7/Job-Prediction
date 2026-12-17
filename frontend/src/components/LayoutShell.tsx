@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -88,25 +88,18 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
 
   return (
     <div className="relative flex min-h-screen overflow-x-clip" style={{ color: "var(--theme-text, #0F172A)" }}>
-      {/* Colour fields behind the glass */}
-      <div className="mesh-field" aria-hidden>
-        <span style={{ width: "46vw", height: "46vw", left: "-12vw", top: "-14vw", background: currentThemeColors.primary }} />
-        <span style={{ width: "38vw", height: "38vw", right: "-10vw", top: "18vh", background: currentThemeColors.accent, animationDelay: "-8s" }} />
-        <span style={{ width: "34vw", height: "34vw", left: "30vw", bottom: "-16vw", background: currentThemeColors.secondary, animationDelay: "-16s" }} />
-      </div>
-
       {/* Desktop sidebar */}
-      <aside className="hidden min-[821px]:flex sticky top-0 h-screen w-[248px] shrink-0 p-3 z-20">
-        <div className="glass-strong flex flex-col w-full rounded-[28px] p-4">
-          <Link href="/" className="flex items-center gap-2.5 px-2 pt-1 pb-5">
-            <FletchMark color={currentThemeColors.primary} accent={currentThemeColors.secondary} />
-            <span className="font-display text-[22px] font-extrabold leading-none">Fletch</span>
+      <aside className="hidden min-[821px]:flex sticky top-0 h-screen w-[232px] shrink-0 z-20 border-r" style={{ borderColor: "var(--line)" }}>
+        <div className="flex flex-col w-full px-4 py-5">
+          <Link href="/" className="flex items-center gap-2.5 px-2 pb-7">
+            <FletchMark />
+            <span className="font-display text-[24px] font-semibold leading-none italic">Fletch</span>
           </Link>
 
           <nav className="flex-1 overflow-y-auto space-y-5 pr-1" aria-label="Main">
             {navGroups.map((group) => (
               <div key={group.label}>
-                <p className="px-3 mb-1.5 text-xs font-medium" style={{ color: "var(--theme-text-muted)" }}>
+                <p className="font-mono-label px-3 mb-2" style={{ color: "var(--theme-text-muted)" }}>
                   {group.label}
                 </p>
                 <ul className="space-y-0.5">
@@ -147,9 +140,9 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
         <header className="flex items-center justify-between gap-3 px-4 sm:px-6 min-[821px]:px-8 pt-4 pb-2 min-[821px]:pt-6">
           <div className="flex items-center gap-2 min-w-0">
             <Link href="/" className="min-[821px]:hidden flex items-center gap-2 mr-1" aria-label="Fletch home">
-              <FletchMark color={currentThemeColors.primary} accent={currentThemeColors.secondary} />
+              <FletchMark />
             </Link>
-            {title && <h1 className="font-display text-xl sm:text-2xl font-bold truncate">{title}</h1>}
+            {title && <h1 className="font-display text-2xl sm:text-3xl font-medium truncate">{title}</h1>}
           </div>
           <div className="flex items-center gap-2">
             <div className="hidden sm:block">
@@ -160,11 +153,12 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
             </div>
             <Link
               href="/account"
-              className="glass flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full text-sm font-semibold"
+              className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-sm font-semibold border"
+              style={{ borderColor: "var(--line)" }}
             >
               <span
-                className="w-7 h-7 rounded-full grid place-items-center text-white text-xs font-bold"
-                style={{ background: `linear-gradient(135deg, ${currentThemeColors.primary}, ${currentThemeColors.accent})` }}
+                className="w-7 h-7 rounded-full grid place-items-center text-xs font-bold"
+                style={{ background: "var(--ink)", color: "var(--paper)" }}
               >
                 {user?.full_name?.charAt(0).toUpperCase() || <UserRound size={14} />}
               </span>
@@ -178,7 +172,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
 
       {/* Mobile bottom bar */}
       <nav
-        className="glass-strong fixed bottom-3 left-3 right-3 z-40 rounded-3xl flex justify-around items-center min-[821px]:hidden"
+        className="glass-strong fixed bottom-3 left-3 right-3 z-40 flex justify-around items-center min-[821px]:hidden"
         style={{ paddingBottom: "max(6px, env(safe-area-inset-bottom))", paddingTop: 6 }}
         aria-label="Main"
       >
@@ -258,14 +252,11 @@ function SideLink({ item, active, color }: { item: NavItem; active: boolean; col
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className="relative flex items-center gap-3 px-3 py-2 rounded-2xl text-[15px] font-medium transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-      style={
-        active
-          ? { background: `${color}18`, color, fontWeight: 650 }
-          : { color: "var(--theme-text)" }
-      }
+      className="relative flex items-center gap-3 px-3 py-2 rounded-[6px] text-[15px] font-medium transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+      style={active ? { color: "var(--theme-text)", fontWeight: 650 } : { color: "var(--theme-text-muted)" }}
     >
-      <Icon size={18} strokeWidth={active ? 2.3 : 1.8} />
+      {active && <span aria-hidden className="absolute -left-4 top-1/2 -translate-y-1/2 w-[3px] h-5" style={{ background: color }} />}
+      <Icon size={17} strokeWidth={active ? 2.2 : 1.7} />
       {item.name}
     </Link>
   );
@@ -327,22 +318,14 @@ function ServiceStatus({ status, compact = false }: { status: Infra; compact?: b
   );
 }
 
-/** An arrow's arc with its fletching trail — one shot, aimed. */
-function FletchMark({ color, accent }: { color: string; accent: string }) {
-  // Unique per instance: the sidebar copy is display:none on mobile and would swallow a shared id.
-  const id = "fletch-g" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
+/** An arrow in flight: shaft, head, and the fletching that gives the app its name. */
+function FletchMark() {
   return (
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden>
-      <defs>
-        <linearGradient id={id} x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor={color} />
-          <stop offset="1" stopColor={accent} />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="10" fill={`url(#${id})`} />
-      <path d="M7 23c4-9 9-13 18-14" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-      <path d="M7 18c3-5 6-7 11-8" stroke="#fff" strokeOpacity=".7" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-      <circle cx="25" cy="9" r="2.6" fill="#fff" />
+      <rect width="32" height="32" rx="6" fill="var(--ink)" />
+      <path d="M8 24 24 8" stroke="var(--paper)" strokeWidth="2" strokeLinecap="round" />
+      <path d="M18.5 8H24v5.5" stroke="var(--paper)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M8 24v-5l3 2M8 24h5l-2-3" stroke="var(--signal)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </svg>
   );
 }

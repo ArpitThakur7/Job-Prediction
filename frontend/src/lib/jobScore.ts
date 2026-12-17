@@ -7,10 +7,18 @@ export function jobScore(job: SalvoJob): number {
   return 0;
 }
 
+/** Theme-aware (CSS variables, so it follows Paper and Ink). Not usable where alpha is appended or in WebGL. */
 export function fitColor(score: number): string {
-  if (score >= 75) return "#0FB97C";
-  if (score >= 55) return "#E9A23B";
-  return "#9C8FCB";
+  if (score >= 75) return "var(--fit-high)";
+  if (score >= 55) return "var(--fit-mid)";
+  return "var(--fit-low)";
+}
+
+/** Fixed hex for WebGL materials, which can't read CSS variables. */
+export function fitHex(score: number): string {
+  if (score >= 75) return "#2A7347";
+  if (score >= 55) return "#B07A1E";
+  return "#8A8273";
 }
 
 export function fitLabel(score: number): string {

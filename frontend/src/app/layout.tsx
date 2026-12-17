@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
+import { Fraunces, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
+import "lenis/dist/lenis.css";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { ToastProvider } from "@/context/ToastContext";
 import LayoutShell from "@/components/LayoutShell";
 
+// Self-hosted by next/font: no request to Google at runtime and no font swap shifting the hero.
+const display = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["SOFT", "opsz"], variable: "--font-fraunces" });
+const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-mono" });
+
 export const metadata: Metadata = {
   title: "Fletch | Every job, scored against your resume",
-  description: "AI analyzes your skills and predicts the best opportunities in seconds with 3D interactive telemetry.",
+  description: "Fletch scans the job boards, scores each posting against your resume, and helps you tailor it for the ones worth applying to.",
 };
 
 export default function RootLayout({
@@ -15,16 +22,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+    <html lang="en" className={`h-full antialiased ${display.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
                 try {
-                  var theme = localStorage.getItem("theme") || "luminary";
-                  var darkThemes = ["cyberpunk", "gold", "quantum", "aurora"];
-                  if (darkThemes.indexOf(theme) !== -1) {
+                  document.documentElement.classList.add("js");
+                  if (localStorage.getItem("theme") === "ink") {
                     document.documentElement.classList.add("dark");
                     document.documentElement.style.colorScheme = "dark";
                   } else {

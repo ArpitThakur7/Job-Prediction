@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored PixelFX (MIT), kept as upstream wrote it.
+    "src/lib/pixelfx/**",
   ]),
 ]);
 

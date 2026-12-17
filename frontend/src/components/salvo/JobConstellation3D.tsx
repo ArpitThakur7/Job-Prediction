@@ -1,107 +1,109 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Html, Line, Float } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Html, Line } from "@react-three/drei";
 import * as THREE from "three";
 import { SalvoJob } from "@/lib/salvoClient";
-import { fitColor, jobScore } from "@/lib/jobScore";
+import { fitColor, fitHex, fitLabel, jobScore } from "@/lib/jobScore";
 
 interface Props {
   jobs: SalvoJob[];
   primary: string;
+  ink: string;
   onPick?: (job: SalvoJob) => void;
 }
 
 type Node = { job: SalvoJob; score: number; pos: THREE.Vector3; size: number };
 
-/**
- * Real jobs from the feed, arranged around the candidate's resume.
- * Distance from the centre encodes fit: the closer a job sits, the better it matches.
- */
+/** Distance from the bullseye encodes fit: 100 sits on the centre, 0 on the outer ring. */
+const radiusFor = (score: number) => 0.4 + (1 - score / 100) * 2;
+const RINGS = [75, 55, 0].map(radiusFor);
+
 function layout(jobs: SalvoJob[]): Node[] {
   const golden = Math.PI * (3 - Math.sqrt(5));
-  const n = jobs.length;
   return jobs.map((job, i) => {
     const score = jobScore(job);
-    const radius = 1.5 + (1 - score / 100) * 2.6;
-    const y = 1 - (i / Math.max(1, n - 1)) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const theta = golden * i;
-    const pos = new THREE.Vector3(Math.cos(theta) * r, y * 0.72, Math.sin(theta) * r).multiplyScalar(radius);
-    return { job, score, pos, size: 0.07 + (score / 100) * 0.09 };
+    const r = radiusFor(score);
+    const a = golden * i;
+    return { job, score, pos: new THREE.Vector3(Math.cos(a) * r, 0.06, Math.sin(a) * r), size: 0.045 + (score / 100) * 0.05 };
   });
 }
 
-function Scene({ jobs, primary, onPick }: Props) {
+function circle(r: number): [number, number, number][] {
+  return Array.from({ length: 97 }, (_, i) => {
+    const a = (i / 96) * Math.PI * 2;
+    return [Math.cos(a) * r, 0, Math.sin(a) * r];
+  });
+}
+
+function Target({ jobs, primary, ink, onPick }: Props) {
   const group = useRef<THREE.Group>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const nodes = useMemo(() => layout(jobs), [jobs]);
-  const top = useMemo(() => [...nodes].sort((a, b) => b.score - a.score).slice(0, 5), [nodes]);
+  const rings = useMemo(() => RINGS.map(circle), []);
+  // Narrow panels shrink the board so the outer ring stays in frame.
+  const fit = useThree((st) => Math.min(1, st.size.width / st.size.height / 0.8));
   const still = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   useFrame((_, dt) => {
-    if (group.current && !still && hovered === null) group.current.rotation.y += dt * 0.08;
+    if (group.current && !still && hovered === null) group.current.rotation.y += dt * 0.05;
   });
 
   return (
-    <group ref={group}>
-      {/* The candidate's resume */}
-      <Float speed={still ? 0 : 1.6} floatIntensity={0.4} rotationIntensity={0.2}>
-        <mesh>
-          <icosahedronGeometry args={[0.62, 4]} />
-          <meshPhysicalMaterial
-            color={primary}
-            roughness={0.12}
-            transmission={0.55}
-            thickness={1.2}
-            clearcoat={1}
-            emissive={primary}
-            emissiveIntensity={0.35}
-          />
-        </mesh>
-        <Html center distanceFactor={7} style={{ pointerEvents: "none" }}>
-          <span className="font-display text-white text-sm font-bold drop-shadow">You</span>
-        </Html>
-      </Float>
-
-      {top.map((n) => (
-        <Line key={n.job.url} points={[[0, 0, 0], n.pos.toArray()]} color={fitColor(n.score)} lineWidth={1.2} transparent opacity={0.45} />
+    <group ref={group} scale={fit}>
+      {/* Score rings: strong fit, possible fit, the edge of the board */}
+      {rings.map((pts, i) => (
+        <Line key={i} points={pts} color={ink} lineWidth={i === 2 ? 1.4 : 1} transparent opacity={i === 2 ? 0.55 : 0.3} dashed={i !== 2} dashSize={0.08} gapSize={0.06} />
       ))}
+      <Line points={[[-2.7, 0, 0], [2.7, 0, 0]]} color={ink} lineWidth={1} transparent opacity={0.12} />
+      <Line points={[[0, 0, -2.7], [0, 0, 2.7]]} color={ink} lineWidth={1} transparent opacity={0.12} />
+
+      {/* Bullseye: the resume everything is measured against */}
+      <mesh position={[0, 0.04, 0]}>
+        <cylinderGeometry args={[0.26, 0.26, 0.06, 48]} />
+        <meshStandardMaterial color={primary} roughness={0.55} />
+      </mesh>
+      <Html center position={[0, 0.42, 0]} style={{ pointerEvents: "none" }}>
+        <span className="font-mono-label whitespace-nowrap" style={{ color: ink }}>Your resume</span>
+      </Html>
 
       {nodes.map((n, i) => (
-        <mesh
-          key={n.job.url}
-          position={n.pos}
-          scale={hovered === i ? 1.7 : 1}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            setHovered(i);
-            document.body.style.cursor = "pointer";
-          }}
-          onPointerOut={() => {
-            setHovered(null);
-            document.body.style.cursor = "";
-          }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onPick?.(n.job);
-          }}
-        >
-          <sphereGeometry args={[n.size, 24, 24]} />
-          <meshPhysicalMaterial color={fitColor(n.score)} roughness={0.2} clearcoat={1} emissive={fitColor(n.score)} emissiveIntensity={hovered === i ? 0.8 : 0.25} />
+        <group key={n.job.url} position={n.pos}>
+          {/* A short shaft down to the board, so each job reads as a pin in the target */}
+          <Line points={[[0, -0.06, 0], [0, n.size * 2.2, 0]]} color={ink} lineWidth={1} transparent opacity={0.35} />
+          <mesh
+            position={[0, n.size * 2.2, 0]}
+            scale={hovered === i ? 1.6 : 1}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              setHovered(i);
+              document.body.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              setHovered(null);
+              document.body.style.cursor = "";
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPick?.(n.job);
+            }}
+          >
+            <sphereGeometry args={[n.size, 20, 20]} />
+            <meshStandardMaterial color={fitHex(n.score)} roughness={0.6} />
+          </mesh>
           {hovered === i && (
-            <Html distanceFactor={8} position={[0, n.size + 0.18, 0]} center style={{ pointerEvents: "none" }}>
-              <div className="glass-strong rounded-2xl px-3 py-2 w-56 text-left">
+            <Html position={[0, n.size * 2.2 + 0.3, 0]} center style={{ pointerEvents: "none" }}>
+              <div className="glass-strong px-3 py-2 w-56 text-left">
                 <p className="text-[13px] font-semibold leading-snug line-clamp-2">{n.job.title}</p>
                 <p className="text-xs opacity-70 truncate">{n.job.company}</p>
-                <p className="text-xs font-bold mt-1 tabular" style={{ color: fitColor(n.score) }}>
-                  {n.score}% fit
+                <p className="font-mono-label mt-1.5 tabular" style={{ color: fitColor(n.score) }}>
+                  {n.score} / 100 · {fitLabel(n.score)}
                 </p>
               </div>
             </Html>
           )}
-        </mesh>
+        </group>
       ))}
     </group>
   );
@@ -109,11 +111,16 @@ function Scene({ jobs, primary, onPick }: Props) {
 
 export default function JobConstellation3D(props: Props) {
   return (
-    <Canvas camera={{ position: [0, 1.4, 9.4], fov: 42 }} dpr={[1, 1.75]} gl={{ antialias: true, alpha: true }}>
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[4, 6, 5]} intensity={1.4} />
-      <pointLight position={[-4, -2, -3]} intensity={18} color={props.primary} />
-      <Scene {...props} />
+    <Canvas
+      camera={{ position: [0, 5.4, 7.8], fov: 38 }}
+      onCreated={({ camera }) => camera.lookAt(0, -0.35, 0)}
+      dpr={[1, 1.75]}
+      gl={{ antialias: true, alpha: true }}
+      aria-label="Jobs placed on a target by how well they fit your resume"
+    >
+      <ambientLight intensity={1.1} />
+      <directionalLight position={[3, 8, 4]} intensity={1.6} />
+      <Target {...props} />
     </Canvas>
   );
 }

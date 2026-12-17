@@ -21,7 +21,7 @@ export interface InfraStatus {
   openrouter: boolean;
 }
 
-export type ThemeType = "luminary" | "emerald" | "cyberpunk" | "quantum" | "gold" | "aurora";
+export type ThemeType = "paper" | "ink";
 
 export interface ThemeColors {
   primary: string;
@@ -42,114 +42,43 @@ export interface ThemeColors {
   textMuted?: string;
 }
 
+// Hex values on purpose: pages append alpha to them (`${primary}18`).
 export const themePresets: Record<ThemeType, ThemeColors> = {
-  luminary: {
-    primary: "#2563eb",
-    secondary: "#10b981",
-    accent: "#06b6d4",
-    bgDark: "#FAFBFF",
-    glow: "rgba(37, 99, 235, 0.25)",
-    badgeBg: "rgba(37, 99, 235, 0.08)",
-    badgeBorder: "rgba(37, 99, 235, 0.25)",
-    badgeText: "#1d4ed8",
+  paper: {
+    primary: "#B83A17",
+    secondary: "#191713",
+    accent: "#9E3213",
+    bgDark: "#EFEAE0",
+    glow: "rgba(184, 58, 23, 0.18)",
+    badgeBg: "rgba(184, 58, 23, 0.08)",
+    badgeBorder: "rgba(184, 58, 23, 0.3)",
+    badgeText: "#9E3213",
     isDark: false,
-    bgGradient: "linear-gradient(180deg, #FAFBFF 0%, #EEF2FF 100%)",
-    panelBg: "rgba(255, 255, 255, 0.8)",
-    panelBorder: "rgba(224, 231, 255, 0.85)",
-    sidebarBg: "rgba(255, 255, 255, 0.88)",
-    headerBg: "rgba(255, 255, 255, 0.78)",
-    textColor: "#0F172A",
-    textMuted: "#64748B",
+    bgGradient: "#EFEAE0",
+    panelBg: "#F7F3EB",
+    panelBorder: "rgba(25, 23, 19, 0.14)",
+    sidebarBg: "#F7F3EB",
+    headerBg: "#EFEAE0",
+    textColor: "#191713",
+    textMuted: "#6A6358",
   },
-  emerald: {
-    primary: "#059669",
-    secondary: "#0284c7",
-    accent: "#6366f1",
-    bgDark: "#F0FDF4",
-    glow: "rgba(5, 150, 105, 0.25)",
-    badgeBg: "rgba(5, 150, 105, 0.08)",
-    badgeBorder: "rgba(5, 150, 105, 0.25)",
-    badgeText: "#047857",
-    isDark: false,
-    bgGradient: "linear-gradient(180deg, #F0FDF4 0%, #ECFDF5 100%)",
-    panelBg: "rgba(255, 255, 255, 0.82)",
-    panelBorder: "rgba(209, 250, 229, 0.85)",
-    sidebarBg: "rgba(255, 255, 255, 0.88)",
-    headerBg: "rgba(255, 255, 255, 0.8)",
-    textColor: "#064E3B",
-    textMuted: "#047857",
-  },
-  cyberpunk: {
-    primary: "#00f3ff",
-    secondary: "#ff007f",
-    accent: "#9d00ff",
-    bgDark: "#04060e",
-    glow: "rgba(0, 243, 255, 0.4)",
-    badgeBg: "rgba(0, 243, 255, 0.15)",
-    badgeBorder: "rgba(0, 243, 255, 0.35)",
-    badgeText: "#00f3ff",
+  ink: {
+    primary: "#F0643C",
+    secondary: "#ECE6DA",
+    accent: "#D9461E",
+    bgDark: "#13120F",
+    glow: "rgba(240, 100, 60, 0.2)",
+    badgeBg: "rgba(240, 100, 60, 0.12)",
+    badgeBorder: "rgba(240, 100, 60, 0.35)",
+    badgeText: "#F0643C",
     isDark: true,
-    bgGradient: "linear-gradient(180deg, #04060e 0%, #0c0818 100%)",
-    panelBg: "rgba(12, 15, 30, 0.82)",
-    panelBorder: "rgba(0, 243, 255, 0.22)",
-    sidebarBg: "rgba(7, 9, 20, 0.94)",
-    headerBg: "rgba(7, 9, 20, 0.88)",
-    textColor: "#F8FAFC",
-    textMuted: "#94A3B8",
-  },
-  gold: {
-    primary: "#fbbf24",
-    secondary: "#f59e0b",
-    accent: "#d97706",
-    bgDark: "#0b0a08",
-    glow: "rgba(251, 191, 36, 0.35)",
-    badgeBg: "rgba(251, 191, 36, 0.15)",
-    badgeBorder: "rgba(251, 191, 36, 0.35)",
-    badgeText: "#fbbf24",
-    isDark: true,
-    bgGradient: "linear-gradient(180deg, #0b0a08 0%, #17140e 100%)",
-    panelBg: "rgba(22, 19, 14, 0.82)",
-    panelBorder: "rgba(251, 191, 36, 0.25)",
-    sidebarBg: "rgba(14, 12, 9, 0.94)",
-    headerBg: "rgba(14, 12, 9, 0.88)",
-    textColor: "#FEF3C7",
-    textMuted: "#D97706",
-  },
-  aurora: {
-    primary: "#38bdf8",
-    secondary: "#10b981",
-    accent: "#3b82f6",
-    bgDark: "#040d18",
-    glow: "rgba(56, 189, 248, 0.35)",
-    badgeBg: "rgba(56, 189, 248, 0.15)",
-    badgeBorder: "rgba(56, 189, 248, 0.35)",
-    badgeText: "#38bdf8",
-    isDark: true,
-    bgGradient: "linear-gradient(180deg, #040d18 0%, #061826 100%)",
-    panelBg: "rgba(7, 21, 36, 0.82)",
-    panelBorder: "rgba(56, 189, 248, 0.25)",
-    sidebarBg: "rgba(5, 15, 27, 0.94)",
-    headerBg: "rgba(5, 15, 27, 0.88)",
-    textColor: "#F0F9FF",
-    textMuted: "#7DD3FC",
-  },
-  quantum: {
-    primary: "#818cf8",
-    secondary: "#00ff88",
-    accent: "#38bdf8",
-    bgDark: "#060713",
-    glow: "rgba(129, 140, 248, 0.35)",
-    badgeBg: "rgba(129, 140, 248, 0.15)",
-    badgeBorder: "rgba(129, 140, 248, 0.35)",
-    badgeText: "#a5b4fc",
-    isDark: true,
-    bgGradient: "linear-gradient(180deg, #060713 0%, #0d1026 100%)",
-    panelBg: "rgba(15, 19, 40, 0.82)",
-    panelBorder: "rgba(129, 140, 248, 0.22)",
-    sidebarBg: "rgba(10, 13, 28, 0.94)",
-    headerBg: "rgba(10, 13, 28, 0.88)",
-    textColor: "#F1F5F9",
-    textMuted: "#94A3B8",
+    bgGradient: "#13120F",
+    panelBg: "#1C1A16",
+    panelBorder: "rgba(236, 230, 218, 0.13)",
+    sidebarBg: "#1C1A16",
+    headerBg: "#13120F",
+    textColor: "#ECE6DA",
+    textMuted: "#9A9384",
   },
 };
 
@@ -205,7 +134,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [geminiApiKey, setGeminiApiState] = useState<string>("");
   const [openrouterApiKey, setOpenrouterApiState] = useState<string>("");
   const [primaryProvider, setPrimaryProviderState] = useState<string>("groq");
-  const [theme, setThemeState] = useState<ThemeType>("luminary");
+  const [theme, setThemeState] = useState<ThemeType>("paper");
   const [chatHistory, setChatHistoryState] = useState<Message[]>([]);
   const [infraStatus, setInfraStatus] = useState<InfraStatus>({
     backend: false,
@@ -236,7 +165,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setGeminiApiState(localStorage.getItem("geminiApiKey") || "");
       setOpenrouterApiState(localStorage.getItem("openrouterApiKey") || "");
       setPrimaryProviderState(localStorage.getItem("primaryProvider") || "groq");
-      setThemeState((localStorage.getItem("theme") as ThemeType) || "luminary");
+      setThemeState(localStorage.getItem("theme") === "ink" ? "ink" : "paper");
       try {
         const h = localStorage.getItem("chatHistory");
         if (h) setChatHistoryState(JSON.parse(h));
@@ -252,7 +181,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const colors = themePresets[theme] || themePresets.luminary;
+    const colors = themePresets[theme] || themePresets.paper;
     const root = document.documentElement;
 
     root.setAttribute("data-theme", theme);
@@ -442,7 +371,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         infraStatus,
         theme,
         setTheme,
-        currentThemeColors: themePresets[theme] || themePresets.cyberpunk,
+        currentThemeColors: themePresets[theme] || themePresets.paper,
         login,
         logout,
         setResume,

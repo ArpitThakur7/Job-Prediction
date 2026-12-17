@@ -22,7 +22,7 @@ export const ScoreOrb3D: React.FC<ScoreOrbProps> = ({
   const strokeDashoffset = circumference - (score / 100) * circumference;
 
   const stroke = fitColor(score);
-  const glow = `${stroke}66`;
+  const glow = `color-mix(in srgb, ${stroke} 40%, transparent)`;
   const text = stroke;
 
   return (
