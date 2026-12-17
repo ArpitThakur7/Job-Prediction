@@ -1,3 +1,4 @@
+import os
 import secrets
 from pathlib import Path
 from typing import List
@@ -65,5 +66,25 @@ class Settings(BaseSettings):
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
+    # The Salvo engine folder: its data/ holds the jobs (pipeline*.json) and the master resume.
+    engine_dir: Path = Path(__file__).resolve().parents[1] / "engine"
+
 
 settings = Settings()
+
+
+def engine_dir() -> Path:
+    """Engine folder; ENGINE_DIR is re-read on each call so tests and restarts can point elsewhere."""
+    return Path(os.environ.get("ENGINE_DIR") or settings.engine_dir)
+
+
+def engine_data_dir() -> Path:
+    return engine_dir() / "data"
+
+
+def master_resume_path() -> Path:
+    return engine_data_dir() / "resume" / "resume.md"
+
+
+def engine_profile_path() -> Path:
+    return engine_dir() / "config" / "profile.yaml"

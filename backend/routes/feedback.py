@@ -1,5 +1,5 @@
 """
-Real-feedback capture for the ML matcher (online-learning loop).
+Feedback capture (save / hide / apply / ...). Recorded only: nothing trains on it now.
 
     POST /feedback        {job_url, title, company, action, description?, relevance_score?, prediction_score?}
                           -> {"ok": true}
@@ -7,7 +7,7 @@ Real-feedback capture for the ML matcher (online-learning loop).
 
 Events go to MongoDB collection ``feedback`` (backend's existing connection,
 settings.DB_NAME). If MongoDB is unavailable they are appended to
-``data/feedback.jsonl`` instead. ml/retrain_with_feedback.py reads both.
+``data/feedback.jsonl`` instead.
 
 CORS is handled by the app-wide CORSMiddleware in backend/main.py (same as every
 other route), so the Next.js dev server on localhost:3000 can call these.

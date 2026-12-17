@@ -114,7 +114,7 @@ def test_gap_analysis_adjacent_skills():
     assert "React" in adjacent_reqs or "Mysql" in adjacent_reqs
 
 
-def test_dual_engine_ats_with_ml_prediction():
+def test_ats_reports_resume_quality_without_model():
     from backend.services.ats_scorer import parse_latex_to_structured
 
     sample_latex = r"""
@@ -153,12 +153,11 @@ def test_dual_engine_ats_with_ml_prediction():
     assert "Python" in structured.skills.technical
     assert len(structured.experience) > 0
 
-    res = score_resume_ats(structured, clean_text, include_ml_prediction=True)
+    res = score_resume_ats(structured, clean_text)
     assert res.overall_score >= 70
-    assert res.composite_score >= 70
+    assert res.quality_score == res.overall_score
+    assert res.label == "Resume quality"
     assert res.grade_tier in ["Elite", "Strong"]
-    assert res.ml_prediction is not None
-    assert res.ml_prediction.engine == "xgboost"
-    assert res.ml_prediction.match_probability > 0.0
+    assert not hasattr(res, "ml_prediction")
     assert len(res.bullet_suggestions) >= 0
 

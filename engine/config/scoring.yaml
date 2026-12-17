@@ -1,6 +1,3 @@
-weights:
-  relevance: 0.6
-  prediction: 0.4
 thresholds:
   apply_min: 65
   high_confidence: 80

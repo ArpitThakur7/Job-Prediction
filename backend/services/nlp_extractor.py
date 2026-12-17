@@ -5,7 +5,8 @@ from typing import Dict, List, Optional
 
 import spacy
 
-from backend.services.pdf_parser import parse_resume_file, extract_experience_years
+from backend.services.experience import extract_experience_years
+from backend.services.pdf_parser import parse_resume_file
 from ml.skills import TECH_SKILLS, extract_skills as shared_extract_skills
 
 # 80 skills list (same list as pdf_parser; lives in ml/skills.py, the single shared matcher)

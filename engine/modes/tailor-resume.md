@@ -125,6 +125,12 @@ two files is real.
    `keywordReport.missing` as normal. Do not use either sub-case to smuggle
    in a named infrastructure product that isn't the JD's own stated
    requirement — only add what the JD actually asks for.
+14. **Also review the fit, from the MASTER resume only** (not the tailored
+   draft). `review.fits` pairs a fact copied word for word from the master
+   resume with the job requirement it meets; `review.gaps` names job
+   requirements the master resume does not show; at most 5 of each.
+   `review.score` is 0-100 and `review.verdict` is Apply, Maybe or Skip.
+   Facts the master resume doesn't contain are removed before anyone sees them.
 
 ## Output format
 
@@ -152,6 +158,12 @@ Return ONE JSON object, nothing else, no markdown fence, matching exactly:
   "keywordReport": {
     "matched": ["keywords from the JD the candidate genuinely has, now present in the resume"],
     "missing": ["keywords the JD wants that the candidate does not have evidence for — do not fabricate these"]
+  },
+  "review": {
+    "score": 72,
+    "verdict": "Apply | Maybe | Skip",
+    "fits": [{ "resume_fact": "a short phrase copied word for word from the MASTER resume", "requirement": "the job requirement it meets" }],
+    "gaps": ["one job requirement the master resume does not show, in one short sentence"]
   }
 }
 ```

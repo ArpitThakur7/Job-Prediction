@@ -9,8 +9,9 @@ import { XlsxStore } from './lib/store/xlsx-store.mjs';
 import { loadProviders, resolveProvider } from './providers/_registry.mjs';
 import { fetchAllJobs } from './lib/discover.mjs';
 import { applyFilters } from './lib/filter.mjs';
-import { scoreJobCombined } from './lib/scoring.mjs';
+import { getRescoreStatus, rescoreBasicJobsIfBackendBack, rescoreSavedJobs, scoreJobs, writeJsonAtomic } from './lib/scoring.mjs';
 import { buildSystemPrompt, finalizeTailoredJob, tailorForJob } from './tailor.mjs';
+import { getCachedReview, readMasterResume, resumeHash, reviewJob } from './lib/review.mjs';
 import { chromium } from 'playwright';
 import * as greenhouseFiller from './lib/ats/greenhouse.mjs';
 import * as ashbyFiller from './lib/ats/ashby.mjs';
@@ -98,6 +99,7 @@ async function handleHealth(res) {
   } catch {}
 
   const providers = await loadProviders();
+  rescoreBasicJobsIfBackendBack().catch((err) => console.error('[Salvo Engine] basic-score check failed:', err.message));
 
   sendJson(res, 200, {
     status: 'online',
@@ -113,6 +115,9 @@ async function handleHealth(res) {
 }
 
 async function handleScan(req, res) {
+  if (!existsSync(join(ROOT, 'config/profile.yaml'))) {
+    return sendJson(res, 409, { error: 'Set up your job preferences in Settings first', code: 'PROFILE_MISSING' });
+  }
   // Scan deduplication: reject if a scan is already running
   if (activeScanId) {
     const existing = activeScans.get(activeScanId);
@@ -187,18 +192,13 @@ async function handleScan(req, res) {
       const { jobs: deduped } = await fetchAllJobs(boards, { log: false });
       const { jobs: filtered, stats } = applyFilters(deduped, profile);
 
-      // Score combined with ML signal
-      const scoredJobs = [];
-      for (const j of filtered) {
-        const scored = await scoreJobCombined(j, profile);
-        scoredJobs.push({ ...j, ...scored });
-      }
+      // Fit score from the backend (basic rule score if it is offline or has no resume)
+      const { jobs: scoredJobs } = await scoreJobs(filtered, profile);
       scoredJobs.sort((a, b) => b.combinedScore - a.combinedScore);
 
       // Save pipeline file
       const outPath = join(ROOT, mode === 'india' ? 'data/pipeline-india.json' : 'data/pipeline.json');
-      await mkdir(dirname(outPath), { recursive: true });
-      await writeFile(outPath, JSON.stringify({ scannedAt: new Date().toISOString(), stats, jobs: scoredJobs }, null, 2));
+      await writeJsonAtomic(outPath, { scannedAt: new Date().toISOString(), stats, jobs: scoredJobs });
 
       // Merge into applications.xlsx tracker
       const sheetName = mode === 'india' ? 'India Market' : 'Applications';
@@ -322,19 +322,47 @@ async function handleGetJobById(jobIdOrUrl, res) {
   sendJson(res, 404, { error: 'Job not found' });
 }
 
+/** A saved job by exact URL from the pipeline files, or null. */
+async function findSavedJob(decodedUrl) {
+  for (const p of [join(ROOT, 'data/pipeline.json'), join(ROOT, 'data/pipeline-india.json')]) {
+    if (!existsSync(p)) continue;
+    const pipeline = JSON.parse(await readFile(p, 'utf8'));
+    const job = (pipeline.jobs || []).find((j) => j.url === decodedUrl);
+    if (job) return job;
+  }
+  return null;
+}
+
+async function handleGetReview(res, jobUrl) {
+  const resume = readMasterResume();
+  const review = resume === null ? null : getCachedReview(decodeURIComponent(jobUrl), resumeHash(resume));
+  if (!review) return sendJson(res, 404, { code: 'NO_REVIEW', error: 'No AI review for this job yet' });
+  sendJson(res, 200, review);
+}
+
+async function handlePostReview(req, res, jobUrl) {
+  const body = await readJsonBody(req);
+  const decoded = decodeURIComponent(jobUrl);
+  const job = (await findSavedJob(decoded)) || {
+    url: decoded,
+    company: body.company || '',
+    title: body.title || '',
+    description: body.description || '',
+  };
+  try {
+    sendJson(res, 200, await reviewJob(job));
+  } catch (err) {
+    if (err.code && err.status) return sendJson(res, err.status, { code: err.code, error: err.message });
+    throw err;
+  }
+}
+
 async function handleTailor(req, res, jobUrl) {
   const body = await readJsonBody(req);
   const mode = body.mode || 'api'; // 'api' | 'manual'
   const decoded = decodeURIComponent(jobUrl);
 
-  const paths = [join(ROOT, 'data/pipeline.json'), join(ROOT, 'data/pipeline-india.json')];
-  let job = null;
-  for (const p of paths) {
-    if (!existsSync(p)) continue;
-    const pipeline = JSON.parse(await readFile(p, 'utf8'));
-    job = (pipeline.jobs || []).find((j) => j.url === decoded);
-    if (job) break;
-  }
+  let job = await findSavedJob(decoded);
   if (!job) {
     job = {
       url: decoded,
@@ -344,18 +372,17 @@ async function handleTailor(req, res, jobUrl) {
     };
   }
 
-  if (mode === 'manual' && !body.manualJson) {
-    const { systemPrompt, jdText } = await buildSystemPrompt(job);
-    return sendJson(res, 200, {
-      mode: 'manual',
-      status: 'prompt_ready',
-      systemPrompt,
-      jdText,
-      instructions: 'Copy this prompt into any AI chat session, then paste back the structured JSON response.',
-    });
-  }
-
   try {
+    if (mode === 'manual' && !body.manualJson) {
+      const { systemPrompt, jdText } = await buildSystemPrompt(job);
+      return sendJson(res, 200, {
+        mode: 'manual',
+        status: 'prompt_ready',
+        systemPrompt,
+        jdText,
+        instructions: 'Copy this prompt into any AI chat session, then paste back the structured JSON response.',
+      });
+    }
     let meta;
     if (mode === 'manual' && body.manualJson) {
       meta = await finalizeTailoredJob(job, body.manualJson);
@@ -364,6 +391,7 @@ async function handleTailor(req, res, jobUrl) {
     }
     sendJson(res, 200, { ok: true, meta });
   } catch (err) {
+    if (err.code && err.status) return sendJson(res, err.status, { code: err.code, error: err.message });
     sendJson(res, 500, { error: err.message });
   }
 }
@@ -375,15 +403,7 @@ async function handlePrep(req, res, jobUrl) {
   }
 
   const decoded = decodeURIComponent(jobUrl);
-  const paths = [join(ROOT, 'data/pipeline.json'), join(ROOT, 'data/pipeline-india.json')];
-  let job = null;
-  for (const p of paths) {
-    if (!existsSync(p)) continue;
-    const pipeline = JSON.parse(await readFile(p, 'utf8'));
-    job = (pipeline.jobs || []).find((j) => j.url === decoded);
-    if (job) break;
-  }
-  if (!job) job = { url: decoded, company: 'Company', title: 'Role' };
+  const job = (await findSavedJob(decoded)) || { url: decoded, company: 'Company', title: 'Role' };
 
   // Find tailored resume
   let meta = null;
@@ -472,7 +492,8 @@ async function handleResume(req, res) {
     const body = await readJsonBody(req);
     await mkdir(dirname(resumePath), { recursive: true });
     await writeFile(resumePath, body.content || '', 'utf8');
-    return sendJson(res, 200, { ok: true, message: 'Master resume updated' });
+    rescoreSavedJobs({ reason: 'resume' });
+    return sendJson(res, 200, { ok: true, rescoring: true });
   }
 }
 
@@ -480,7 +501,6 @@ async function handleScoring(req, res) {
   const scoringPath = join(ROOT, 'config/scoring.yaml');
   if (req.method === 'GET') {
     const scoring = await loadYaml('config/scoring.yaml').catch(() => ({
-      weights: { relevance: 0.6, prediction: 0.4 },
       thresholds: { apply_min: 65, high_confidence: 80, max_per_company: 3 },
     }));
     return sendJson(res, 200, { scoring });
@@ -606,22 +626,25 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/api/providers/health' && req.method === 'GET') return await handleProviderHealth(res);
     if (url.pathname === '/api/jobs' && req.method === 'GET') return await handleGetJobs(url, res);
-    if (url.pathname.startsWith('/api/jobs/') && !url.pathname.endsWith('/tailor') && !url.pathname.endsWith('/prep')) {
+    // Job actions are matched before the generic job route, which would swallow them.
+    const action = url.pathname.match(/^\/api\/jobs\/(.+)\/(tailor|prep|review)$/);
+    if (action) {
+      const [, jobUrl, name] = action;
+      if (name === 'review' && req.method === 'GET') return await handleGetReview(res, jobUrl);
+      if (name === 'review' && req.method === 'POST') return await handlePostReview(req, res, jobUrl);
+      if (name === 'tailor' && req.method === 'POST') return await handleTailor(req, res, jobUrl);
+      if (name === 'prep' && req.method === 'POST') return await handlePrep(req, res, jobUrl);
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    if (url.pathname.startsWith('/api/jobs/')) {
       const id = url.pathname.replace('/api/jobs/', '');
       return await handleGetJobById(id, res);
-    }
-    if (url.pathname.startsWith('/api/jobs/') && url.pathname.endsWith('/tailor') && req.method === 'POST') {
-      const jobUrl = url.pathname.replace('/api/jobs/', '').replace('/tailor', '');
-      return await handleTailor(req, res, jobUrl);
-    }
-    if (url.pathname.startsWith('/api/jobs/') && url.pathname.endsWith('/prep') && req.method === 'POST') {
-      const jobUrl = url.pathname.replace('/api/jobs/', '').replace('/prep', '');
-      return await handlePrep(req, res, jobUrl);
     }
     if (url.pathname === '/api/profile') return await handleProfile(req, res);
     if (url.pathname === '/api/portfolio') return await handlePortfolio(req, res);
     if (url.pathname === '/api/resume') return await handleResume(req, res);
     if (url.pathname === '/api/scoring') return await handleScoring(req, res);
+    if (url.pathname === '/api/rescore/status' && req.method === 'GET') return sendJson(res, 200, getRescoreStatus());
     if (url.pathname === '/api/applications') return await handleApplications(req, res, url);
     if (url.pathname === '/api/files/download') return await handleDownload(url, res);
 

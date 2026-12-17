@@ -43,6 +43,15 @@ export class Store {
   }
 
   /**
+   * Set the stored score of already-tracked jobs (used when saved jobs are rescored).
+   * @param {Map<string, number>} scores url -> 0-100
+   * @returns {Promise<number>} rows updated
+   */
+  async updateScores(scores) {
+    throw new Error('Method updateScores() must be implemented');
+  }
+
+  /**
    * Read daily logging historical metrics for funnel analytics.
    * @returns {Promise<Array<{ date: string, tracked: number, discovered: number, prepared: number, applied: number, interview: number, rejected: number }>>}
    */

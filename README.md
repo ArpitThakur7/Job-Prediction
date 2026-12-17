@@ -12,7 +12,7 @@ tailored to that one job, using only facts from your own master resume.
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/demo-GitHub_Pages-2ea44f)](https://arpitthakur7.github.io/Job-Prediction/)
 
-[Live demo](https://arpitthakur7.github.io/Job-Prediction/) · [Screenshots](#screenshots) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Prediction model](#the-prediction-model) · [Security](SECURITY.md)
+[Live demo](https://arpitthakur7.github.io/Job-Prediction/) · [Screenshots](#screenshots) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [How scoring works](#how-scoring-works) · [Security](SECURITY.md)
 
 <sub>Formerly <em>Job Prediction</em>. <strong>Fletch</strong> is the app; <strong>Salvo</strong> is its engine that scans job boards.</sub>
 
@@ -24,8 +24,8 @@ tailored to that one job, using only facts from your own master resume.
 
 - **Finds jobs without logins.** The Salvo engine reads public listings from Greenhouse, Lever, Ashby,
   RemoteOK, Remotive, Unstop, Hacker News "Who's hiring" and SimplifyJobs, across 147 configured company boards.
-- **Scores every posting two ways.** Your own rules (title, stack, location) and a trained XGBoost model
-  that compares the job text with your resume. You choose how they're blended.
+- **Scores every posting against your resume.** One 0–100 fit score with a visible breakdown (skills,
+  experience, role, meaning, location, education), plus an AI review of a job when you ask for one.
 - **Tailors a resume per job, without inventing anything.** An LLM rewrites your resume for one posting.
   A truth guard then removes any employer, project, skill or number that isn't in your master resume or
   project bank, *before* the PDF is made. The cover letter gets the same check.
@@ -33,8 +33,7 @@ tailored to that one job, using only facts from your own master resume.
   but it never clicks Submit.
 - **Tracks everything in one spreadsheet.** `applications.xlsx` holds statuses and notes; new scans merge in
   without overwriting what you wrote.
-- **Learns from you.** Saving, hiding ("Not for me") and applying are recorded as training examples for the
-  next model retrain.
+- **Remembers your choices.** Saving, hiding ("Not for me") and applying are recorded with each job.
 - **Keeps your data on your machine.** Everything runs locally. The engine only answers your own frontend.
 
 ## Screenshots
@@ -102,16 +101,17 @@ flowchart LR
     web -- "scan · tailor · track" --> salvo
     web -- "resume check · coach · accounts" --> api
     subgraph salvo ["Salvo engine · Node · :4173"]
-        boards["8 providers<br/>147 company boards"] --> rules["Rule score"]
+        boards["8 providers<br/>147 company boards"] --> rules["Basic score<br/>(backend offline)"]
+        review["AI review<br/>(on demand, cached)"]
         tailor["Tailoring"] --> guard["Truth guard<br/>(before render)"]
         xlsx[("applications.xlsx")]
     end
-    subgraph api ["Prediction API · FastAPI · :8000"]
-        score["POST /match/score-job<br/>XGBoost + MiniLM"]
-        fb["POST /feedback<br/>→ training labels"]
+    subgraph api ["Backend · FastAPI · :8000"]
+        score["POST /match/score-jobs<br/>fit score + MiniLM"]
+        fb["POST /feedback"]
     end
-    rules -- "job text" --> score
-    score -- "model probability" --> rules
+    boards -- "job text" --> score
+    score -- "fit score + parts" --> boards
     api --- db[("MongoDB · Redis<br/>Pinecone optional")]
 ```
 
@@ -119,41 +119,45 @@ flowchart LR
 |---|---|
 | `frontend/` | The web app: job feed, filters, 3D home, resume studio, tracker |
 | `engine/` | Salvo: board providers, scoring, tailoring, truth guard, tracker |
-| `backend/` | Prediction API: matching, resume parsing, ATS scoring, auth, feedback |
-| `ml/` | Feature engineering, training, model registry, retraining from feedback |
-| `scripts/` | Dataset preparation and database seeding |
+| `backend/` | API: fit score, resume parsing, resume quality (ATS) check, auth, feedback |
+| `ml/` | Skill matching, MiniLM similarity, education and seniority helpers |
+| `scripts/` | Data ingestion and database seeding |
 | `tests/` | Python tests (`tests/unit`, `tests/integration`) and engine tests (`tests/salvo`) |
 | `docs/` | Architecture, decisions, how to add a job board, archived history |
 
 Adding a job board is the easiest first contribution. See [docs/ADDING_A_PROVIDER.md](docs/ADDING_A_PROVIDER.md).
 
-## The prediction model
+## How scoring works
 
-An XGBoost classifier scores each resume–job pair on 15 features: skill overlap (whole-word matching
-with aliases), semantic similarity (MiniLM embeddings), experience fit, education, location, and
-early-career signals such as projects, internships and certifications. Models are versioned in
-`ml/model/registry.json`, so a new model can be compared with the current one and rolled back.
+Every job gets one fit score from 0 to 100, computed by the backend (`backend/services/fit_scorer.py`)
+against your master resume (`engine/data/resume/resume.md`). The same number is used on every page, and
+each part is shown so the score can explain itself.
 
-> [!NOTE]
-> **Read the numbers honestly.** There is no public dataset of real hiring outcomes, so training labels are
-> generated by a scoring formula over ~120,000 resume–job pairs. The metrics below show how well the model
-> learns that formula, not how often you'd get hired.
+| Part | Points | How |
+|---|---|---|
+| Skills | 40 | Job skills found in your resume (whole-word, with aliases). Must-have skills count double; skills under a "nice to have" heading count once |
+| Experience | 20 | Your years vs the years the job asks for (or its title's seniority). A shortfall of 4+ years scores 0 |
+| Role | 15 | How much of the job title your resume covers. A fresher applying to a senior or lead role gets at most 4 |
+| Meaning | 15 | MiniLM similarity of the two texts. If the model can't load, this part is skipped and the rest is rescaled to 100 |
+| Location | 5 | Remote, or a match with `location.allow` in `engine/config/profile.yaml` |
+| Education | 5 | Your degree level vs the one the job names |
 
-| Model | Skill matching | Similarity | AUC | F1 | Precision@10 |
-|---|---|---|---|---|---|
-| v1 | substring | TF-IDF | 0.874 | 0.829 | 0.697 |
-| v2 | whole-word | MiniLM | 0.890 | 0.792 | 0.539 |
+Zero matching skills and zero title relevance caps a job at 15. Bands: strong 75+, good 60–74, fair 50–59,
+below 50. Years of experience come only from dates in your work sections: age, date of birth, school and
+degree years never count. When the backend is offline the engine shows its basic rule score and marks it
+as basic; those jobs are rescored when the backend is back, and all jobs are rescored when your resume changes.
 
-v2 fixes a bug where short skills like "R" and "Go" matched inside other words in every posting. That also
-changes its labels, so the two rows are graded on different answer keys. The real test is your own
-feedback: every save, hide and application in the feed becomes a labelled example, and
-`python ml/retrain_with_feedback.py` retrains on them and promotes a new model only if it ranks your jobs better.
+**AI review.** When you open a job you can ask for a second opinion: the AI (Claude or Gemini, whichever key
+you set) returns a score, what fits, what's missing and a verdict (Apply, Maybe, Skip). It may only cite facts
+from your resume. Reviews are cached per job and resume, and tailoring returns one too, so it costs no extra call.
+
+The resume check's ATS number is a separate **resume quality** score (formatting and keywords), not fit to a job.
 
 ## Roadmap
 
 - [x] Glass redesign of the home page and job feed, with fit filters
 - [x] Truth guard before rendering, covering the summary, skills and cover letter
-- [x] Real model scores in the job feed, plus learning from your saves, hides and applications
+- [x] One explainable fit score in the job feed, plus an on-demand AI review
 - [x] Security baseline: local-only engine, rate-limited auth, secret scanning, CodeQL
 - [ ] Tailoring v2: map each job requirement to evidence in your resume and review changes bullet by bullet
 - [ ] Run the AI locally (Ollama) so your resume never leaves your machine
@@ -165,7 +169,7 @@ Ideas and bug reports are welcome in [issues](https://github.com/ArpitThakur7/Jo
 ## Development
 
 ```bash
-pytest tests                          # Python: API, ML pipeline, security
+python -m pytest tests                # Python: API, fit score, security
 node --test tests/salvo/*.mjs         # engine: scoring, truth guard, request guard, API
 cd frontend && npx tsc --noEmit && cd ..   # frontend type check
 pre-commit install                    # ruff, mypy, gitleaks secret scanning on every commit

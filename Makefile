@@ -1,4 +1,4 @@
-.PHONY: install train predict test lint format run-api run-dashboard docker-up docker-down clean
+.PHONY: install test lint format run-api run-dashboard docker-up docker-down clean
 
 # ── Installation ──────────────────────────────────────────────────────────────
 
@@ -9,23 +9,6 @@ install:
 
 install-dev: install
 	pip install ipython jupyter
-
-# ── ML Pipeline ───────────────────────────────────────────────────────────────
-
-train:
-	python -m ml.train
-
-tune:
-	python -m ml.tune
-
-tune-threshold:
-	python -m ml.tune_threshold
-
-predict-single:
-	python -m ml.predict --mode single
-
-predict-batch:
-	python -m ml.predict --mode batch --input data/sample/sample_features.csv
 
 # ── Testing ───────────────────────────────────────────────────────────────────
 
@@ -84,4 +67,3 @@ clean:
 	find . -type f -name "*.pyc" -delete
 	find . -type f -name "*.pyo" -delete
 	rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov
-	rm -rf ml/plots/*.png
