@@ -296,13 +296,12 @@ def _load_salvo_live_jobs() -> List[Dict[str, Any]]:
     Never loads offline training datasets or CSV files.
     """
     import json
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[2]
+    from backend.config import engine_data_dir
     all_jobs: List[Dict[str, Any]] = []
     seen_urls = set()
 
     for fname in ["pipeline.json", "pipeline-india.json"]:
-        fpath = root / "data" / fname
+        fpath = engine_data_dir() / fname
         if not fpath.exists():
             continue
         try:
@@ -581,20 +580,20 @@ def match_job_to_resumes(job_id: str, top_k: int = 10, api_key: Optional[str] = 
 # Live scoring for the Salvo feed: one posting vs the user's master resume
 # ---------------------------------------------------------------------------
 
-_master_resume_cache: Dict[str, Any] = {"mtime": None, "data": None}
+_master_resume_cache: Dict[str, Any] = {"key": None, "data": None}
 
 
 def _master_resume() -> Optional[Dict[str, Any]]:
-    """Parse data/resume/resume.md (the same file tailoring uses). Re-read when it changes."""
-    from pathlib import Path
+    """Parse engine/data/resume/resume.md (the same file tailoring uses). Re-read when it changes."""
+    from backend.config import master_resume_path
     from ml.skills import extract_skills
     from ml.feature_engineering import extract_education, extract_experience_years
 
-    path = Path(__file__).resolve().parents[2] / "data" / "resume" / "resume.md"
+    path = master_resume_path()
     if not path.exists():
         return None
-    mtime = path.stat().st_mtime
-    if _master_resume_cache["mtime"] != mtime:
+    key = (str(path), path.stat().st_mtime)
+    if _master_resume_cache["key"] != key:
         text = path.read_text(encoding="utf-8")
         _master_resume_cache["data"] = {
             "raw_text": text,
@@ -603,7 +602,7 @@ def _master_resume() -> Optional[Dict[str, Any]]:
             "education": extract_education(text),
             "location": "",
         }
-        _master_resume_cache["mtime"] = mtime
+        _master_resume_cache["key"] = key
     return _master_resume_cache["data"]
 
 

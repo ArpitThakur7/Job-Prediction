@@ -114,13 +114,12 @@ async def create_job(
 def _load_salvo_pipeline_jobs(limit: int = 50, skip: int = 0) -> List[JobResponse]:
     """Load live scraped jobs from Salvo pipeline files (pipeline.json & pipeline-india.json)."""
     import os, json
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[2]
+    from backend.config import engine_data_dir
     all_jobs: List[JobResponse] = []
     seen_urls = set()
 
     for fname in ["pipeline.json", "pipeline-india.json"]:
-        fpath = root / "data" / fname
+        fpath = engine_data_dir() / fname
         if fpath.exists():
             try:
                 with open(fpath, encoding="utf-8") as f:

@@ -19,13 +19,12 @@ async def get_dashboard_stats() -> Dict[str, Any]:
     """
     try:
         import os, json
-        from pathlib import Path
-        root = Path(__file__).resolve().parents[2]
+        from backend.config import engine_data_dir
 
         # 1. Read live Salvo pipeline positions (live scraped from websites)
         live_jobs_count = 0
         for p_name in ["pipeline.json", "pipeline-india.json"]:
-            p_file = root / "data" / p_name
+            p_file = engine_data_dir() / p_name
             if p_file.exists():
                 try:
                     with open(p_file, "r", encoding="utf-8") as f:
