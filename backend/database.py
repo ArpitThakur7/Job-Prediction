@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 import logging
+import time
 
 from pymongo import MongoClient
 from pymongo.database import Database
@@ -10,18 +11,24 @@ from backend.config import settings
 
 logger = logging.getLogger("backend.database")
 _mongo_client: Optional[MongoClient] = None
+# Each failed connect blocks for seconds; after a failure, skip retries for this long.
+_MONGO_RETRY_SECONDS = 30
+_mongo_down_until = 0.0
 
 
 def get_db() -> Optional[Database]:
     """
     Get a MongoDB database instance. Safe fallback to None if MongoDB is offline.
     """
-    global _mongo_client
+    global _mongo_client, _mongo_down_until
     if _mongo_client is not None:
         try:
             _mongo_client.admin.command("ping")
         except Exception:
             _mongo_client = None
+
+    if _mongo_client is None and time.monotonic() < _mongo_down_until:
+        return None
 
     if _mongo_client is None:
         uris = [settings.MONGO_URI, "mongodb://127.0.0.1:27017", "mongodb://localhost:27017"]
@@ -37,6 +44,7 @@ def get_db() -> Optional[Database]:
                 continue
 
     if _mongo_client is None:
+        _mongo_down_until = time.monotonic() + _MONGO_RETRY_SECONDS
         logger.warning("MongoDB not reachable. System will use local memory fallback.")
         return None
 

@@ -306,7 +306,7 @@ export async function tailorForJob(job, { provider, render } = {}) {
     try {
       provider = selectProvider();
     } catch {
-      throw userError('NO_AI_KEY', 'Add an Anthropic or Gemini key in Settings');
+      throw userError('NO_AI_KEY', 'Add ANTHROPIC_API_KEY or GEMINI_API_KEY to engine/.env, then restart the job engine');
     }
   }
   console.log(`Tailoring for ${job.company} — ${job.title}... (${provider === claudeProvider ? 'Claude' : 'Gemini'})`);

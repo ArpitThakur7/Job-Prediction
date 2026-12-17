@@ -129,7 +129,7 @@ export default function Dashboard() {
             Tallest towers
           </h2>
           <p className="m-0 mb-3 text-[14px]" style={{ color: "var(--muted)" }}>
-            {ranked.length} jobs scanned, {strong} strong matches
+            {ranked.length} {ranked.length === 1 ? "job" : "jobs"} scanned, {strong} strong {strong === 1 ? "match" : "matches"}
           </p>
           {ranked.length > 0 ? (
             <TallestList jobs={ranked} focusedUrl={focused} onFocusUrl={setFocused} />

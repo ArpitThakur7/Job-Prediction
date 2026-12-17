@@ -329,7 +329,7 @@ export default function Account() {
                     type="text"
                     required
                     autoComplete="name"
-                    placeholder="Arpit"
+                    placeholder="Your full name"
                     value={regFullName}
                     onChange={(e) => setRegFullName(e.target.value)}
                     className="w-full bg-white border border-[var(--rule)] rounded-xl px-4 min-h-[44px] text-[15px]"

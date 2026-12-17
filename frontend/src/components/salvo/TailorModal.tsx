@@ -126,13 +126,13 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
             <fieldset className="border-0 p-0">
               <legend className="mb-2 font-semibold">How to write it</legend>
               <div className="grid gap-3 sm:grid-cols-2">
-                <button type="button" aria-pressed={mode === "api"} onClick={() => setMode("api")} className="rounded-xl border p-3 text-left" style={choice(mode === "api")}>
+                <button type="button" aria-pressed={mode === "api"} onClick={() => { setMode("api"); setError(null); }} className="rounded-xl border p-3 text-left" style={choice(mode === "api")}>
                   <b className="block font-semibold">Automatically</b>
                   <span className="text-[13px]" style={{ color: "var(--muted)" }}>
                     Uses your Anthropic or Gemini key. About two cents a resume.
                   </span>
                 </button>
-                <button type="button" aria-pressed={mode === "manual"} onClick={() => setMode("manual")} className="rounded-xl border p-3 text-left" style={choice(mode === "manual")}>
+                <button type="button" aria-pressed={mode === "manual"} onClick={() => { setMode("manual"); setError(null); }} className="rounded-xl border p-3 text-left" style={choice(mode === "manual")}>
                   <b className="block font-semibold">With a free chat</b>
                   <span className="text-[13px]" style={{ color: "var(--muted)" }}>
                     Copy a prompt into any AI chat and paste its answer back.

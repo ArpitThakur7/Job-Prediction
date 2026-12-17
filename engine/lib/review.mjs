@@ -87,7 +87,7 @@ export async function reviewJob(job, { provider } = {}) {
     try {
       provider = selectProvider();
     } catch {
-      throw new ReviewError('NO_AI_KEY', 'Add an Anthropic or Gemini key in Settings');
+      throw new ReviewError('NO_AI_KEY', 'Add ANTHROPIC_API_KEY or GEMINI_API_KEY to engine/.env, then restart the job engine');
     }
   }
   const template = await readFile(join(ROOT, 'modes/review-fit.md'), 'utf8');

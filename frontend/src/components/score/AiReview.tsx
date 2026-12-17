@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { salvoClient, SalvoApiError, type Review } from "@/lib/salvoClient";
 
-const ERRORS: Record<string, { text: string; href: string; link: string }> = {
+const ERRORS: Record<string, { text: string; href?: string; link?: string }> = {
   RESUME_MISSING: { text: "Upload your resume first, so the review has something to compare.", href: "/analyzer", link: "Upload resume" },
-  NO_AI_KEY: { text: "Add an Anthropic or Gemini key to get AI reviews.", href: "/settings", link: "Open settings" },
+  // The engine reads its key from engine/.env, not from the browser keys in Settings.
+  NO_AI_KEY: { text: "AI reviews need ANTHROPIC_API_KEY or GEMINI_API_KEY in engine/.env. Add one, then restart the job engine." },
 };
 
 /** The AI's second opinion: loaded from cache, or run only when the user asks (free AI tiers have daily limits). */
@@ -103,9 +104,11 @@ export default function AiReview({ url, ruleScore, initial }: { url: string; rul
           {known ? (
             <>
               {known.text}{" "}
-              <Link href={known.href} className="font-semibold underline underline-offset-4">
-                {known.link}
-              </Link>
+              {known.href && (
+                <Link href={known.href} className="font-semibold underline underline-offset-4">
+                  {known.link}
+                </Link>
+              )}
             </>
           ) : (
             error.message

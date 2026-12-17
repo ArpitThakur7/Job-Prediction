@@ -109,7 +109,7 @@ test('POST /api/jobs/:url/review maps errors to 409', async () => {
   assert.equal(noKey.status, 409);
   const noKeyBody = await noKey.json();
   assert.equal(noKeyBody.code, 'NO_AI_KEY');
-  assert.equal(noKeyBody.error, 'Add an Anthropic or Gemini key in Settings');
+  assert.equal(noKeyBody.error, 'Add ANTHROPIC_API_KEY or GEMINI_API_KEY to engine/.env, then restart the job engine');
 
   rmSync(resumePath);
   const noResume = await fetch(`${BASE}/api/jobs/${fresh}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
