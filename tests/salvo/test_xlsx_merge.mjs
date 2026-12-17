@@ -71,3 +71,27 @@ test('XlsxStore non-destructive merge preserves user-owned columns', async () =>
     }
   }
 });
+
+test('tracker Score column stores the 0-100 combinedScore, not the 0-5 rule score', async () => {
+  const tempPath = join(tmpdir(), `test-apps-score-${Date.now()}.xlsx`);
+  const store = new XlsxStore(tempPath);
+  try {
+    // New row and re-merged row both take combinedScore, even when the job also carries the 0-5 `score`.
+    await store.mergeScannedJobs([{ url: 'https://job.test/s', title: 'Data Analyst', company: 'Z', score: 4.4, combinedScore: 87 }], 'Applications');
+    let row = (await store.loadApplications('Applications')).find((a) => a.url === 'https://job.test/s');
+    assert.equal(row.score, 87);
+
+    await store.mergeScannedJobs([{ url: 'https://job.test/s', title: 'Data Analyst', company: 'Z', score: 3.1, combinedScore: 62 }], 'Applications');
+    row = (await store.loadApplications('Applications')).find((a) => a.url === 'https://job.test/s');
+    assert.equal(row.score, 62);
+
+    // Rescoring writes through updateScores.
+    assert.equal(await store.updateScores(new Map([['https://job.test/s', 91]])), 1);
+    row = (await store.loadApplications('Applications')).find((a) => a.url === 'https://job.test/s');
+    assert.equal(row.score, 91);
+  } finally {
+    if (existsSync(tempPath)) {
+      try { unlinkSync(tempPath); } catch {}
+    }
+  }
+});
