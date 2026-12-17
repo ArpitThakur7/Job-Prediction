@@ -28,6 +28,10 @@ export const bandHex = (b: Band) => BAND_HEX[b];
 /** Colour for the score as text: only strong blue needs its darker shade to pass contrast on the page. */
 export const bandTextColor = (b: Band) => (b === "strong" ? "var(--band-strong-text)" : "var(--ink)");
 
+/** Score badge: strong uses the darker blue with white text (4.5:1); other bands carry ink. */
+export const bandBadgeStyle = (b: Band) =>
+  b === "strong" ? { background: "var(--band-strong-text)", color: "#fff" } : { background: bandColor(b), color: "var(--ink)" };
+
 // shortcut: old helpers kept as thin wrappers so pages not yet restyled keep working; removed in the cleanup task.
 export const fitColor = (score: number) => bandTextColor(bandFor(score));
 export const fitHex = (score: number) => bandHex(bandFor(score));

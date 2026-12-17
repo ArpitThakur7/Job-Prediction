@@ -55,7 +55,8 @@ export default function JobCity({ jobs, variant, demo = false, focusedUrl = null
     invalidateRef.current?.();
   };
 
-  const hoveredJob = jobs.find((j) => j.url === hovered);
+  // Touch has no hover: a tap would leave the tag pinned in the corner, so show it for mouse users only.
+  const hoveredJob = finePointer ? jobs.find((j) => j.url === hovered) : undefined;
   const hero = variant === "hero";
 
   return (
