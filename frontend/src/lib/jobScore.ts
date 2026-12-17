@@ -32,11 +32,6 @@ export const bandTextColor = (b: Band) => (b === "strong" ? "var(--band-strong-t
 export const bandBadgeStyle = (b: Band) =>
   b === "strong" ? { background: "var(--band-strong-text)", color: "#fff" } : { background: bandColor(b), color: "var(--ink)" };
 
-// shortcut: old helpers kept as thin wrappers so pages not yet restyled keep working; removed in the cleanup task.
-export const fitColor = (score: number) => bandTextColor(bandFor(score));
-export const fitHex = (score: number) => bandHex(bandFor(score));
-export const fitLabel = (score: number) => bandLabel(bandFor(score));
-
 export function isRemote(job: SalvoJob) {
   return /remote|anywhere|worldwide|wfh/i.test(job.location || "");
 }

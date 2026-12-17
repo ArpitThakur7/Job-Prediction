@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Big_Shoulders, Public_Sans } from "next/font/google";
-import "lenis/dist/lenis.css";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { ToastProvider } from "@/context/ToastContext";

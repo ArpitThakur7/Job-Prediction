@@ -2,9 +2,6 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { useApp } from "@/context/AppContext";
-import AI3DAvatarOrb from "@/components/3d/AI3DAvatarOrb";
-import Card3DTilt from "@/components/3d/Card3DTilt";
-import CyberBorder from "@/components/3d/CyberBorder";
 import FormattedMarkdown from "@/components/FormattedMarkdown";
 
 export default function CareerCoach() {
@@ -28,11 +25,11 @@ export default function CareerCoach() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const sampleQuestions = [
-    { q: "How can I optimize my software engineer resume for ATS systems?", short: "ATS Resume Tips" },
-    { q: "What are common system design interview questions for MERN and Node.js architectures?", short: "⚡ MERN Stack Prep" },
-    { q: "How should I explain asynchronous programming, LINQ, and EF Core in a senior .NET interview?", short: "🟣 .NET / C# Prep" },
-    { q: "What questions should I prepare for regarding Python FastAPI, async event loops, and LLM RAG pipelines?", short: "🐍 Python AI Prep" },
-    { q: "How do Next.js Server Components, React 19, and TypeScript generics come up in technical screens?", short: "🔷 TypeScript Prep" },
+    { q: "How can I optimize my software engineer resume for ATS systems?", short: "Get my resume past ATS filters" },
+    { q: "What are common system design interview questions for MERN and Node.js architectures?", short: "System design for MERN and Node.js" },
+    { q: "How should I explain asynchronous programming, LINQ, and EF Core in a senior .NET interview?", short: "Explaining async, LINQ and EF Core" },
+    { q: "What questions should I prepare for regarding Python FastAPI, async event loops, and LLM RAG pipelines?", short: "FastAPI and RAG interview prep" },
+    { q: "How do Next.js Server Components, React 19, and TypeScript generics come up in technical screens?", short: "Next.js and TypeScript screens" },
   ];
 
   // Auto scroll to bottom
@@ -105,8 +102,8 @@ export default function CareerCoach() {
       setTimeout(() => {
         addChatMessage({
           role: "bot",
-          content: "Offline mode active. Start backend via .\\run.bat for full multi-provider AI support.",
-          provider_used: "Offline Engine",
+          content: "The coach needs the backend. Start it with run.bat, then ask again.",
+          provider_used: "Not connected",
         });
         setGenerating(false);
       }, 700);
@@ -119,166 +116,90 @@ export default function CareerCoach() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* 3D AI Coach Top Header */}
-      <CyberBorder glowColor="purple" active className="w-full">
-        <div className="p-4 sm:p-6 min-[821px]:p-8 flex flex-col min-[821px]:flex-row items-center justify-between gap-4 sm:gap-6">
-          <div className="space-y-1.5 sm:space-y-2 text-center min-[821px]:text-left">
-            <span className="text-[10px] font-mono font-bold tracking-widest text-[#00ff88] uppercase bg-[#00ff88]/10 px-3 py-1 rounded-full border border-[#00ff88]/30">
-              ⚡ Multi-Provider AI & Context Memory
-            </span>
-            <h1 className="text-2xl sm:text-3xl min-[821px]:text-4xl font-black font-heading text-white tracking-tight">
-              3D AI Career Coach
-            </h1>
-            <p className="text-[11px] sm:text-xs text-[#8b8fa8] max-w-xl">
-              Ask real-time career questions. Powered by Groq, Gemini, OpenRouter, OpenAI, and Anthropic with automatic multi-provider fallback.
-            </p>
-          </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <header>
+        <p className="m-0 max-w-xl" style={{ color: "var(--muted)" }}>
+          Ask about roles, skill gaps or interviews. It remembers the conversation until you clear it. Uses your AI key from Settings.
+        </p>
+      </header>
 
-          <div className="shrink-0 flex justify-center">
-            <div className="w-[120px] h-[120px] sm:w-[160px] sm:h-[160px] flex items-center justify-center">
-              <AI3DAvatarOrb isThinking={generating} size={140} />
-            </div>
-          </div>
+      <section aria-label="Chat" className="flex h-[560px] flex-col overflow-hidden rounded-[20px] border bg-white" style={{ borderColor: "var(--rule)" }}>
+        <div className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-6" style={{ borderColor: "var(--rule)" }}>
+          <p className="m-0 text-[14px]" style={{ color: "var(--muted)" }}>
+            Answering with <b className="font-semibold" style={{ color: "var(--ink)" }}>{primaryProvider}</b>, others if it fails
+          </p>
+          <button type="button" onClick={handleClearSession} className="btn-line min-h-[44px] !py-2 text-[14px]">
+            Clear conversation
+          </button>
         </div>
-      </CyberBorder>
 
-      {/* Main Chat Interface Container */}
-      <CyberBorder glowColor="cyan" className="w-full">
-        <div className="flex flex-col h-[520px] sm:h-[580px] rounded-[15px] overflow-hidden">
-          {/* Top Bar */}
-          <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-white/10 flex items-center justify-between bg-[#070913]/60 backdrop-blur-md select-none">
-            <div className="flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#00ff88] animate-pulse" />
-              <div>
-                <h4 className="text-xs font-bold text-white font-mono m-0">
-                  AI RAG Assistant (Multi-Provider Chain)
-                </h4>
-                <p className="text-[10px] text-[#8b8fa8] font-mono m-0">
-                  Primary: <span className="text-[#00ff88] uppercase font-bold">{primaryProvider}</span> • Auto-Fallback: Enabled
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={handleClearSession}
-              className="py-1.5 px-4 rounded-xl border border-red-500/30 hover:border-red-500/60 bg-red-500/10 text-red-400 hover:text-red-300 font-bold text-xs transition-all font-mono select-none cursor-pointer"
-            >
-              Clear Memory Session
-            </button>
-          </div>
-
-          {/* Messages Feed */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
-            {chatHistory.length === 0 ? (
-              <div className="h-full flex flex-col justify-center items-center text-center max-w-md mx-auto space-y-6">
-                <div className="space-y-2">
-                  <h4 className="text-base font-bold text-white font-heading">
-                    How can I assist your career today?
-                  </h4>
-                  <p className="text-xs text-[#8b8fa8] leading-relaxed">
-                    Conversations retain continuous context memory across multiple turns.
-                  </p>
-                </div>
-
-                {/* Quick Prompts */}
-                <div className="w-full space-y-3">
-                  {sampleQuestions.map((q, idx) => (
-                    <Card3DTilt key={idx} maxDegree={4} scaleOnHover={1.01} onClick={() => handleSendMessage(q.q)}>
-                      <div className="w-full text-left p-3.5 rounded-xl border border-white/10 hover:border-[#00ff88]/50 bg-white/5 hover:bg-white/10 text-xs text-[#a39eff] transition-all cursor-pointer font-mono flex items-center justify-between">
-                        <span>💡 {q.short}</span>
-                        <span className="text-[#00ff88]">→</span>
-                      </div>
-                    </Card3DTilt>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {chatHistory.map((msg, index) => {
-                  const isBot = msg.role === "bot";
-                  return (
-                    <div
-                      key={index}
-                      className={`flex ${isBot ? "justify-start" : "justify-end"} fade-in`}
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6" aria-live="polite">
+          {chatHistory.length === 0 ? (
+            <div className="mx-auto flex h-full max-w-md flex-col justify-center gap-4">
+              <h2 className="m-0 text-[26px] font-extrabold">Start with a question</h2>
+              <ul className="m-0 grid list-none gap-2 p-0">
+                {sampleQuestions.map((q, idx) => (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      onClick={() => handleSendMessage(q.q)}
+                      className="min-h-[44px] w-full rounded-xl border px-4 py-3 text-left text-[15px] transition-colors hover:border-[var(--ink)]"
+                      style={{ borderColor: "var(--rule)" }}
                     >
-                      <div
-                        className={`max-w-[92%] sm:max-w-[80%] rounded-2xl p-3.5 sm:p-4 text-xs leading-relaxed ${
-                          isBot
-                            ? "bg-[#0d1121]/90 border border-white/10 text-white shadow-lg"
-                            : "bg-gradient-to-r from-[#6c63ff] to-[#00ff88] text-black font-semibold shadow-lg shadow-[#6c63ff]/20"
-                        }`}
-                      >
-                        {/* Provider Badge */}
-                        {isBot && (
-                          <div className="mb-2 flex items-center gap-1.5 font-mono text-[9px]">
-                            <span className="px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-[#00ff88]/30 font-bold">
-                              ⚡ {msg.provider_used || "AI Engine"}
-                            </span>
-                          </div>
-                        )}
-
-                        <FormattedMarkdown content={msg.content} isDark={isBot} />
-
-                        {/* Citations */}
-                        {isBot && msg.sources && msg.sources.length > 0 && (
-                          <div className="mt-3 pt-2.5 border-t border-white/10 space-y-1.5 text-[10px] font-mono">
-                            <p className="font-bold text-[#00ff88] tracking-wider uppercase text-[8px]">
-                              Vector Citations:
-                            </p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {msg.sources.map((s, sIdx) => (
-                                <span
-                                  key={sIdx}
-                                  className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[#8b8fa8]"
-                                >
-                                  📖 {s.company || s.title || `Doc Chunk #${sIdx + 1}`}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {generating && (
-                  <div className="flex justify-start fade-in">
-                    <div className="bg-[#0d1121]/80 border border-white/10 text-[#8b8fa8] rounded-2xl px-5 py-3 text-xs flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-[#00ff88] animate-ping" />
-                      <span className="font-mono">Chaining multi-provider AI engine...</span>
+                      {q.short}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <>
+              {chatHistory.map((msg, index) => {
+                const isBot = msg.role === "bot";
+                return (
+                  <div key={index} className={`flex ${isBot ? "justify-start" : "justify-end"}`}>
+                    <div
+                      className="max-w-[92%] rounded-2xl p-4 text-[15px] leading-relaxed sm:max-w-[80%]"
+                      style={isBot ? { background: "var(--page)" } : { background: "var(--ink)", color: "#fff" }}
+                    >
+                      {isBot && msg.provider_used && (
+                        <p className="m-0 mb-1 text-[13px]" style={{ color: "var(--muted)" }}>{msg.provider_used}</p>
+                      )}
+                      <FormattedMarkdown content={msg.content} isDark={!isBot} />
+                      {isBot && msg.sources && msg.sources.length > 0 && (
+                        <p className="m-0 mt-3 border-t pt-2 text-[13px]" style={{ borderColor: "var(--rule)", color: "var(--muted)" }}>
+                          From: {msg.sources.map((s, i) => s.company || s.title || `source ${i + 1}`).join(", ")}
+                        </p>
+                      )}
                     </div>
                   </div>
-                )}
-                <div ref={scrollRef} />
-              </div>
-            )}
-          </div>
-
-          {/* Form Input */}
-          <form
-            onSubmit={handleSubmit}
-            className="px-3 sm:px-6 py-3 sm:py-4 border-t border-white/10 bg-[#070913]/80 backdrop-blur-md flex gap-2 sm:gap-3 shrink-0"
-          >
-            <input
-              type="text"
-              placeholder="Ask the 3D AI Coach anything... (Retains context memory)"
-              value={inputMsg}
-              onChange={(e) => setInputMsg(e.target.value)}
-              disabled={generating}
-              className="flex-1 bg-[#0d1121] border border-white/10 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs text-white placeholder-white/30 focus:border-[#00ff88] focus:outline-none font-mono"
-            />
-            <button
-              type="submit"
-              disabled={generating || !inputMsg.trim()}
-              className="py-2.5 sm:py-3 px-4 sm:px-8 rounded-xl bg-gradient-to-r from-[#6c63ff] to-[#00ff88] text-black font-extrabold text-xs font-mono tracking-wider disabled:opacity-40 select-none cursor-pointer transition-all hover:scale-105 shadow-[0_0_20px_rgba(108,99,255,0.3)] touch-manipulation"
-            >
-              Send
-            </button>
-          </form>
+                );
+              })}
+              {generating && (
+                <p role="status" className="m-0 text-[14px]" style={{ color: "var(--muted)" }}>Writing an answer</p>
+              )}
+              <div ref={scrollRef} />
+            </>
+          )}
         </div>
-      </CyberBorder>
+
+        <form onSubmit={handleSubmit} className="flex shrink-0 gap-2 border-t p-3 sm:px-6" style={{ borderColor: "var(--rule)" }}>
+          <label htmlFor="coach-input" className="sr-only">Your question</label>
+          <input
+            id="coach-input"
+            type="text"
+            placeholder="Ask the coach"
+            value={inputMsg}
+            onChange={(e) => setInputMsg(e.target.value)}
+            disabled={generating}
+            className="min-h-[44px] flex-1 rounded-xl border bg-white px-4 text-[15px]"
+            style={{ borderColor: "var(--rule)" }}
+          />
+          <button type="submit" disabled={generating || !inputMsg.trim()} className="btn-ink min-h-[44px] disabled:opacity-50">
+            Send
+          </button>
+        </form>
+      </section>
     </div>
   );
 }

@@ -85,9 +85,9 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
           placeholder="Title, company, skill…"
           aria-label="Search jobs"
           className="w-full pl-10 pr-9 py-3 rounded-2xl bg-white/70 dark:bg-white/5 border outline-none focus:ring-2"
-          style={{ borderColor: "var(--glass-line)", ["--tw-ring-color" as string]: "var(--theme-primary)" }}
+          style={{ borderColor: "var(--rule)", ["--tw-ring-color" as string]: "var(--band-strong-text)" }}
         />
-        <kbd className="hidden lg:block absolute right-3 top-1/2 -translate-y-1/2 text-[11px] px-1.5 rounded border opacity-50" style={{ borderColor: "var(--glass-line)" }}>/</kbd>
+        <kbd className="hidden lg:block absolute right-3 top-1/2 -translate-y-1/2 text-[11px] px-1.5 rounded border opacity-50" style={{ borderColor: "var(--rule)" }}>/</kbd>
       </div>
 
       {/* Market */}
@@ -144,7 +144,7 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
           className="fit-range"
           aria-label="Minimum fit score"
         />
-        <p className="text-xs mt-2" style={{ color: "var(--theme-text-muted)" }}>
+        <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
           {atOrAbove} of {jobs.length} jobs score {filters.minFit} or higher
         </p>
       </fieldset>
@@ -179,7 +179,7 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
             checked={filters.remoteOnly}
             onChange={(e) => onChange({ remoteOnly: e.target.checked })}
           />
-          <span className="w-11 h-6 rounded-full bg-black/15 dark:bg-white/15 peer-checked:bg-[var(--theme-primary)] transition-colors peer-focus-visible:ring-2 ring-offset-2" />
+          <span className="w-11 h-6 rounded-full bg-black/15 dark:bg-white/15 peer-checked:bg-[var(--band-strong-text)] transition-colors peer-focus-visible:ring-2 ring-offset-2" />
           <span className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
         </span>
       </label>
@@ -208,10 +208,10 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
                     type="checkbox"
                     checked={filters.sources.includes(s)}
                     onChange={() => toggleSource(s)}
-                    className="w-4 h-4 rounded accent-[var(--theme-primary)]"
+                    className="w-4 h-4 rounded accent-[var(--band-strong-text)]"
                   />
                   <span className="flex-1 capitalize">{s.replace(/-/g, " ")}</span>
-                  <span className="text-sm tabular" style={{ color: "var(--theme-text-muted)" }}>{n}</span>
+                  <span className="text-sm tabular" style={{ color: "var(--muted)" }}>{n}</span>
                 </label>
               </li>
             ))}
@@ -221,14 +221,14 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
 
       <div className="flex items-center justify-between pt-1">
         {hiddenCount > 0 ? (
-          <button onClick={() => onChange({ showHidden: !filters.showHidden })} className="text-sm font-semibold" style={{ color: "var(--theme-text-muted)" }}>
+          <button onClick={() => onChange({ showHidden: !filters.showHidden })} className="text-sm font-semibold" style={{ color: "var(--muted)" }}>
             {filters.showHidden ? "Hide dismissed jobs" : `Show ${hiddenCount} dismissed`}
           </button>
         ) : (
           <span />
         )}
         {dirty && (
-          <button onClick={onReset} className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: "var(--theme-primary)" }}>
+          <button onClick={onReset} className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: "var(--band-strong-text)" }}>
             <X size={14} /> Clear filters
           </button>
         )}
@@ -245,8 +245,8 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       className="px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors"
       style={
         active
-          ? { background: "var(--theme-primary)", color: "#fff", borderColor: "var(--theme-primary)" }
-          : { borderColor: "var(--glass-line)", background: "rgba(255,255,255,0.35)" }
+          ? { background: "var(--band-strong-text)", color: "#fff", borderColor: "var(--band-strong-text)" }
+          : { borderColor: "var(--rule)", background: "rgba(255,255,255,0.35)" }
       }
     >
       {children}

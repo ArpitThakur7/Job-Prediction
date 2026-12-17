@@ -21,45 +21,6 @@ export interface InfraStatus {
   openrouter: boolean;
 }
 
-export interface ThemeColors {
-  primary: string;
-  secondary: string;
-  accent: string;
-  bgDark: string;
-  glow: string;
-  badgeBg: string;
-  badgeBorder: string;
-  badgeText: string;
-  isDark?: boolean;
-  bgGradient?: string;
-  panelBg?: string;
-  panelBorder?: string;
-  sidebarBg?: string;
-  headerBg?: string;
-  textColor?: string;
-  textMuted?: string;
-}
-
-// The one city palette. Hex on purpose: pages append alpha to these (`${primary}18`).
-export const cityColors: ThemeColors = {
-  primary: "#2F5BE0",
-  secondary: "#13263A",
-  accent: "#2F5BE0",
-  bgDark: "#E9F1F7",
-  glow: "rgba(47, 91, 224, 0.16)",
-  badgeBg: "rgba(76, 125, 255, 0.12)",
-  badgeBorder: "rgba(47, 91, 224, 0.35)",
-  badgeText: "#2F5BE0",
-  isDark: false,
-  bgGradient: "#E9F1F7",
-  panelBg: "#FFFFFF",
-  panelBorder: "#C9D6E2",
-  sidebarBg: "#FFFFFF",
-  headerBg: "#E9F1F7",
-  textColor: "#13263A",
-  textMuted: "#46607A",
-};
-
 interface AppContextType {
   token: string | null;
   /** True once the saved sign-in has been read from localStorage (avoids showing the landing page to signed-in users for a frame). */
@@ -77,7 +38,6 @@ interface AppContextType {
   primaryProvider: string;
   chatHistory: Message[];
   infraStatus: InfraStatus;
-  currentThemeColors: ThemeColors;
   login: (token: string, user: any) => void;
   logout: () => void;
   setResume: (id: string, data: any) => void;
@@ -303,7 +263,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         primaryProvider,
         chatHistory,
         infraStatus,
-        currentThemeColors: cityColors,
         login,
         logout,
         setResume,

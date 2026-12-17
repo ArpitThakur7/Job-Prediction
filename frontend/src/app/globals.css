@@ -69,35 +69,6 @@
   --background: var(--page);
   --foreground: var(--ink);
 
-  /* Legacy names kept while pages move over (removed in the cleanup task). */
-  --paper: var(--page);
-  --paper-2: var(--panel);
-  --ink-muted: var(--muted);
-  --line: var(--rule);
-  --signal: var(--band-strong-text);
-  --fit-high: var(--band-strong-text);
-  --fit-mid: #9A6408;
-  --fit-low: var(--muted);
-  --glass-bg: var(--panel);
-  --glass-bg-strong: var(--panel);
-  --glass-edge: var(--rule);
-  --glass-line: var(--rule);
-  --glass-shadow: none;
-  --theme-primary: var(--band-strong-text);
-  --theme-secondary: var(--ink);
-  --theme-accent: var(--band-strong-text);
-  --theme-bg: var(--page);
-  --theme-bg-gradient: var(--page);
-  --theme-glow: transparent;
-  --theme-badge-bg: rgba(76, 125, 255, 0.12);
-  --theme-badge-border: rgba(47, 91, 224, 0.35);
-  --theme-badge-text: var(--band-strong-text);
-  --theme-panel-bg: var(--panel);
-  --theme-panel-border: var(--rule);
-  --theme-sidebar-bg: var(--panel);
-  --theme-header-bg: var(--page);
-  --theme-text: var(--ink);
-  --theme-text-muted: var(--muted);
 }
 
 html {
@@ -129,8 +100,8 @@ h1, h2, h3, h4, h5, h6 {
 .glass,
 .glass-strong,
 .glass-panel {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-edge);
+  background: var(--panel);
+  border: 1px solid var(--rule);
   box-shadow: none;
 }
 .glass:not(.rounded-full),
@@ -174,7 +145,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 .btn-ink {
   background: var(--ink);
-  color: var(--paper);
+  color: var(--page);
 }
 .btn-line {
   border: 1px solid var(--ink);
@@ -187,7 +158,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 @media (hover: hover) and (pointer: fine) {
   .btn-ink:hover { background: #1F3A57; }
-  .btn-line:hover { background: var(--ink); color: var(--paper); }
+  .btn-line:hover { background: var(--ink); color: var(--page); }
 }
 
 /* Small square action buttons (tracker cards and rows) */
@@ -197,7 +168,7 @@ h1, h2, h3, h4, h5, h6 {
   width: 32px;
   height: 32px;
   border-radius: 4px;
-  color: var(--ink-muted);
+  color: var(--muted);
   transition: background-color 0.15s ease, color 0.15s ease, transform 160ms var(--ease-out);
 }
 .icon-btn:active { transform: scale(0.94); }
@@ -209,7 +180,7 @@ h1, h2, h3, h4, h5, h6 {
 .btn-primary-glow {
   background: var(--ink);
   border-radius: var(--radius);
-  color: var(--paper);
+  color: var(--page);
   font-weight: 700;
   transition: transform 160ms var(--ease-out), background-color 0.2s ease;
 }
@@ -233,7 +204,7 @@ h1, h2, h3, h4, h5, h6 {
   width: 18px;
   height: 18px;
   border-radius: 9999px;
-  background: var(--paper-2);
+  background: var(--panel);
   border: 2px solid var(--ink);
   cursor: grab;
 }
@@ -241,7 +212,7 @@ h1, h2, h3, h4, h5, h6 {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: var(--paper-2);
+  background: var(--panel);
   border: 2px solid var(--ink);
   cursor: grab;
 }
@@ -271,8 +242,8 @@ h1, h2, h3, h4, h5, h6 {
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  background: var(--panel);
 }
 .step-pill {
   flex: 1;
@@ -282,12 +253,12 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 0.72rem;
   font-weight: 600;
   font-family: var(--font-sans);
-  color: var(--ink-muted);
+  color: var(--muted);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 .step-pill.active {
   background: var(--ink);
-  color: var(--paper);
+  color: var(--page);
 }
 @media (max-width: 640px) {
   .step-pill { padding: 6px; font-size: 0.66rem; }

@@ -1,231 +1,245 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { salvoClient, SalvoApiError } from "@/lib/salvoClient";
+import { salvoClient } from "@/lib/salvoClient";
 import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
-import ScoringWeightsEditor from "@/components/salvo/ScoringWeightsEditor";
-import { useApp } from "@/context/AppContext";
 import { useToast } from "@/context/ToastContext";
 
+type Health = { status?: string; providersCount?: number; excelStoreConnected?: boolean } | null;
+type ProviderHealth = { healthy: number; total: number; providers: { name: string; status: string; error?: string; latency: number | null }[] } | null;
+
+const list = (s: string, sep: RegExp) => s.split(sep).map((x) => x.trim()).filter(Boolean);
+
+/** A complete profile from the short form; the rest takes the example profile's defaults (engine/config/profile.example.yaml). */
+function buildProfile(f: { name: string; email: string; titles: string; skills: string; minYears: string; maxYears: string; remoteOnly: boolean; places: string }) {
+  return {
+    identity: { name: f.name.trim(), email: f.email.trim(), location: list(f.places, /,/)[0] || "" },
+    target: {
+      titles: list(f.titles, /\n|,/).map((t) => t.toLowerCase()),
+      internship_titles: ["intern", "internship", "new grad", "graduate engineer", "entry level"],
+      exclude_titles: ["senior", "staff", "principal", "director", "manager", "lead engineer"],
+      tech_domain_markers: ["software", "developer", "engineer", "engineering", "backend", "full stack", "devops", "cloud", "data", "machine learning"],
+      min_years_experience: Number(f.minYears) || 0,
+      max_years_experience: Number(f.maxYears) || 0,
+    },
+    location: { remote_only: f.remoteOnly, allow: ["remote", "worldwide", "anywhere", ...list(f.places, /,/).map((p) => p.toLowerCase())], deny: [] },
+    compensation: { deny: ["unpaid internship", "no compensation", "no stipend", "volunteer position"] },
+    preference: { prefer_yc: false, boost_keywords: [], penalty_keywords: [] },
+    skills: { primary: list(f.skills, /,/).map((s) => s.toLowerCase()), secondary: [] },
+    scoring: { apply_min: 1.5, review_min: 1.0, daily_apply_target: 25, max_per_company: 3 },
+    freshness_days: 30,
+  };
+}
+
+const panel = "rounded-[20px] border bg-white p-6";
+const input = "min-h-[44px] w-full rounded-xl border bg-white px-4 text-[15px]";
+
 export default function SalvoSettingsPage() {
-  const { currentThemeColors } = useApp();
   const { addToast } = useToast();
   const [profileText, setProfileText] = useState("");
-  const [health, setHealth] = useState<any>(null);
-  const [providerHealth, setProviderHealth] = useState<any>(null);
+  const [missing, setMissing] = useState(false);
+  const [health, setHealth] = useState<Health>(null);
+  const [providerHealth, setProviderHealth] = useState<ProviderHealth>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState({ name: "", email: "", titles: "", skills: "", minYears: "0", maxYears: "2", remoteOnly: false, places: "" });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
+    const hData = await salvoClient.getHealth().catch(() => null);
+    setHealth(hData);
     try {
-      const [pData, hData] = await Promise.all([
-        salvoClient.getProfile(),
-        salvoClient.getHealth(),
-      ]);
-      setProfileText(JSON.stringify(pData.profile || {}, null, 2));
-      setHealth(hData);
-
-      // Fetch provider health if engine is online
-      if (hData.status === "online") {
-        try {
-          const ph = await salvoClient.getProviderHealth();
-          setProviderHealth(ph);
-        } catch {}
-      }
-    } catch (err) {
-      console.error("Failed to load salvo settings", err);
-    } finally {
-      setLoading(false);
+      const pData = await salvoClient.getProfile();
+      const has = pData?.profile && Object.keys(pData.profile).length > 0;
+      setMissing(!has);
+      setProfileText(has ? JSON.stringify(pData.profile, null, 2) : "");
+    } catch {
+      // The engine answers 500 when config/profile.yaml doesn't exist yet.
+      setMissing(hData?.status === "online");
     }
-  };
-
-  useEffect(() => {
-    loadData();
+    if (hData?.status === "online") salvoClient.getProviderHealth().then(setProviderHealth).catch(() => {});
+    setLoading(false);
   }, []);
 
-  const handleSaveProfile = useCallback(async () => {
-    setSaving(true);
-    setNotice(null);
-    try {
-      const parsed = JSON.parse(profileText);
-      await salvoClient.updateProfile(parsed);
-      addToast({ type: "success", title: "Profile saved", message: "Search profile configuration updated." });
-      setNotice(null);
-    } catch (err: any) {
-      setNotice(`❌ Error saving: ${err.message}`);
-      addToast({ type: "error", title: "Invalid JSON", message: err.message });
-    } finally {
-      setSaving(false);
-    }
-  }, [profileText, addToast]);
-
-  // Keyboard shortcut Ctrl+S / Cmd+S
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads once on mount
+    loadData();
+  }, [loadData]);
+
+  const save = useCallback(
+    async (profile: unknown) => {
+      setSaving(true);
+      setError(null);
+      try {
+        await salvoClient.updateProfile(profile);
+        addToast({ type: "success", title: "Preferences saved", message: "The next scan uses them." });
+        await loadData();
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [addToast, loadData]
+  );
+
+  const saveEditor = useCallback(() => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(profileText);
+    } catch (err) {
+      setError(`That isn't valid JSON: ${(err as Error).message}`);
+      return;
+    }
+    save(parsed);
+  }, [profileText, save]);
+
+  // Ctrl+S / Cmd+S saves the editor.
+  useEffect(() => {
+    if (missing) return;
+    const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "s") {
         e.preventDefault();
-        handleSaveProfile();
+        saveEditor();
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleSaveProfile]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [saveEditor, missing]);
+
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm({ ...form, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
+
+  const online = health?.status === "online";
 
   return (
     <SalvoConnectionGuard>
-    <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Top Banner */}
-      <div
-        className="p-6 rounded-3xl border backdrop-blur-xl shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4"
-        style={{
-          backgroundColor: currentThemeColors.panelBg || "rgba(15, 23, 42, 0.75)",
-          borderColor: currentThemeColors.panelBorder || "rgba(255, 255, 255, 0.1)",
-        }}
-      >
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xl">⚙️</span>
-            <h1 className="text-2xl font-black tracking-tight" style={{ color: currentThemeColors.textColor || "#F8FAFC" }}>
-              Salvo Engine Settings
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono border border-cyan-500/30 text-cyan-300 bg-cyan-500/10">
-              LOCAL COMPANION ENGINE
-            </span>
-          </div>
-          <p className="text-xs text-slate-400 font-mono">
-            Profile search filters, scoring weights, board registry health, and LLM provider configuration
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={loadData}
-            className="px-3 py-2 rounded-xl text-xs font-mono border border-white/10 text-slate-300 hover:text-white"
-          >
-            🔄 Refresh Health
-          </button>
-        </div>
-      </div>
-
-      {notice && (
-        <div className="p-3 rounded-xl border border-white/10 bg-black/40 text-xs font-mono text-center">
-          {notice}
-        </div>
-      )}
-
-      {/* Engine Status Diagnostic Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3 font-mono text-xs">
-        <div className="p-4 rounded-2xl border border-white/10 bg-black/20">
-          <span className="text-slate-400 text-[10px] block mb-1">ENGINE STATUS</span>
-          <div className="flex items-center gap-2 font-bold text-sm">
-            <span className={`w-2.5 h-2.5 rounded-full ${health?.status === "online" ? "bg-emerald-400 animate-pulse" : "bg-red-500"}`} />
-            <span className={health?.status === "online" ? "text-emerald-400" : "text-red-400"}>
-              {health?.status === "online" ? "Online (127.0.0.1:4173)" : "Offline"}
-            </span>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl border border-white/10 bg-black/20">
-          <span className="text-slate-400 text-[10px] block mb-1">DISCOVERY PROVIDERS</span>
-          <span className="text-sm font-bold text-cyan-400">
-            {health?.providersCount || 8} Active Public Adapters
-          </span>
-        </div>
-
-        <div className="p-4 rounded-2xl border border-white/10 bg-black/20">
-          <span className="text-slate-400 text-[10px] block mb-1">EXCEL STORE SYNC</span>
-          <span className="text-sm font-bold text-emerald-400">
-            {health?.excelStoreConnected ? "Connected (applications.xlsx)" : "Connecting..."}
-          </span>
-        </div>
-
-        <div className="p-4 rounded-2xl border border-white/10 bg-black/20">
-          <span className="text-slate-400 text-[10px] block mb-1">AUTOMATED SUBMIT</span>
-          <span className="text-sm font-bold text-amber-400">
-            Disabled (Golden Rule)
-          </span>
-        </div>
-      </div>
-
-      {/* Visual Dual Scoring Weights & Gating Sliders */}
-      <ScoringWeightsEditor />
-
-      {/* Profile Editor */}
-      <div
-        className="p-6 rounded-3xl border backdrop-blur-xl shadow-xl space-y-4"
-        style={{
-          backgroundColor: currentThemeColors.panelBg || "rgba(15, 23, 42, 0.75)",
-          borderColor: currentThemeColors.panelBorder || "rgba(255, 255, 255, 0.1)",
-        }}
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-bold text-sm text-slate-200">config/profile.yaml (Search Profile & Triage Rules)</h2>
-            <p className="text-[11px] text-slate-400 font-mono">
-              Controls target titles, exclusion guards, location gates, primary/secondary stack weights, and daily targets.
+            <p className="m-0" style={{ color: "var(--muted)" }}>
+              What the scan looks for: roles, skills, experience and where you can work.
             </p>
           </div>
-          <button
-            onClick={handleSaveProfile}
-            disabled={saving}
-            className="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-cyan-500 hover:bg-cyan-400 text-black shadow-md disabled:opacity-50"
-          >
-            {saving ? "Saving..." : "Save Profile"}
-          </button>
-        </div>
+          <button type="button" onClick={loadData} className="btn-line min-h-[44px]">Check again</button>
+        </header>
+
+        {error && <p role="alert" className="m-0 rounded-xl border bg-white p-3" style={{ borderColor: "var(--band-fair)" }}>{error}</p>}
 
         {loading ? (
-          <div className="py-12 text-center text-xs font-mono text-slate-400">Loading profile configuration...</div>
-        ) : (
-          <textarea
-            value={profileText}
-            onChange={(e) => setProfileText(e.target.value)}
-            rows={22}
-            className="w-full p-4 rounded-xl bg-black/40 border border-white/10 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-400 resize-y leading-relaxed"
-          />
-        )}
-      </div>
-
-      {/* Provider Health Grid */}
-      {providerHealth && providerHealth.providers && (
-        <div
-          className="p-6 rounded-3xl border backdrop-blur-xl shadow-xl space-y-4"
-          style={{
-            backgroundColor: currentThemeColors.panelBg || "rgba(15, 23, 42, 0.75)",
-            borderColor: currentThemeColors.panelBorder || "rgba(255, 255, 255, 0.1)",
-          }}
-        >
-          <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <p role="status" style={{ color: "var(--muted)" }}>Loading your preferences.</p>
+        ) : missing ? (
+          <form
+            className={`${panel} space-y-4`}
+            style={{ borderColor: "var(--rule)" }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!list(form.titles, /\n|,/).length) return setError("Add at least one job title to search for.");
+              save(buildProfile(form));
+            }}
+          >
             <div>
-              <h2 className="font-bold text-sm text-slate-200">Discovery Provider Status</h2>
-              <p className="text-[11px] text-slate-400 font-mono">
-                {providerHealth.healthy} of {providerHealth.total} providers available
+              <h2 className="m-0 text-[30px] font-extrabold leading-none">Set up your job preferences</h2>
+              <p className="m-0 mt-1" style={{ color: "var(--muted)" }}>
+                Scans need these first. You can fine-tune everything afterwards.
               </p>
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            {providerHealth.providers.map((p: any) => (
-              <div
-                key={p.name}
-                className="p-3 rounded-xl border border-white/5 bg-black/20 text-xs font-mono"
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-slate-300 font-bold capitalize">{p.name}</span>
-                  <span className={`w-2 h-2 rounded-full ${p.status === "available" ? "bg-emerald-400" : "bg-red-500"}`} />
-                </div>
-                <span className="text-[10px] text-slate-500">
-                  {p.status === "available" ? "Ready" : p.error || "Error"}
-                  {p.latency !== null ? ` · ${p.latency}ms` : ""}
-                </span>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="space-y-1 text-[15px] font-semibold">
+                <span className="block">Your name</span>
+                <input className={input} style={{ borderColor: "var(--rule)" }} value={form.name} onChange={set("name")} autoComplete="name" />
+              </label>
+              <label className="space-y-1 text-[15px] font-semibold">
+                <span className="block">Email</span>
+                <input className={input} style={{ borderColor: "var(--rule)" }} type="email" value={form.email} onChange={set("email")} autoComplete="email" />
+              </label>
+            </div>
+            <label className="block space-y-1 text-[15px] font-semibold">
+              <span className="block">Job titles to search for, one per line</span>
+              <textarea className={`${input} min-h-[100px] py-3`} style={{ borderColor: "var(--rule)" }} value={form.titles} onChange={set("titles")} placeholder={"software engineer\nbackend developer"} required />
+            </label>
+            <label className="block space-y-1 text-[15px] font-semibold">
+              <span className="block">Your main skills, separated by commas</span>
+              <input className={input} style={{ borderColor: "var(--rule)" }} value={form.skills} onChange={set("skills")} placeholder="python, react, sql" />
+            </label>
+            <fieldset className="m-0 grid gap-4 border-0 p-0 md:grid-cols-2">
+              <legend className="mb-2 text-[15px] font-semibold">Years of experience the job asks for</legend>
+              <label className="space-y-1 text-[15px]">
+                <span className="block">At least</span>
+                <input className={input} style={{ borderColor: "var(--rule)" }} type="number" min={0} max={40} value={form.minYears} onChange={set("minYears")} />
+              </label>
+              <label className="space-y-1 text-[15px]">
+                <span className="block">At most</span>
+                <input className={input} style={{ borderColor: "var(--rule)" }} type="number" min={0} max={40} value={form.maxYears} onChange={set("maxYears")} />
+              </label>
+            </fieldset>
+            <label className="block space-y-1 text-[15px] font-semibold">
+              <span className="block">Cities or countries you can work in, separated by commas</span>
+              <input className={input} style={{ borderColor: "var(--rule)" }} value={form.places} onChange={set("places")} placeholder="bengaluru, india" />
+            </label>
+            <label className="flex min-h-[44px] items-center gap-3 text-[15px]">
+              <input type="checkbox" className="h-5 w-5" checked={form.remoteOnly} onChange={set("remoteOnly")} />
+              Remote jobs only
+            </label>
+            <button type="submit" disabled={saving} className="btn-ink min-h-[44px] disabled:opacity-60">
+              {saving ? "Saving" : "Save preferences"}
+            </button>
+          </form>
+        ) : (
+          <section className={`${panel} space-y-3`} style={{ borderColor: "var(--rule)" }} aria-labelledby="all-prefs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 id="all-prefs" className="m-0 text-[26px] font-extrabold leading-none">All preferences</h2>
+                <p className="m-0 mt-1" style={{ color: "var(--muted)" }}>
+                  Saved to config/profile.yaml. Edit the JSON, then save (Ctrl + S works too).
+                </p>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+              <button type="button" onClick={saveEditor} disabled={saving} className="btn-ink min-h-[44px] disabled:opacity-60">
+                {saving ? "Saving" : "Save preferences"}
+              </button>
+            </div>
+            <label htmlFor="profile-json" className="sr-only">Preferences as JSON</label>
+            <textarea
+              id="profile-json"
+              value={profileText}
+              onChange={(e) => setProfileText(e.target.value)}
+              rows={22}
+              spellCheck={false}
+              className="w-full resize-y rounded-xl border p-4 font-mono text-[13px] leading-relaxed"
+              style={{ borderColor: "var(--rule)", background: "var(--page)" }}
+            />
+          </section>
+        )}
+
+        <section className={panel} style={{ borderColor: "var(--rule)" }} aria-labelledby="engine">
+          <h2 id="engine" className="m-0 mb-3 text-[26px] font-extrabold leading-none">Job engine</h2>
+          <ul className="m-0 grid list-none gap-2 p-0 text-[15px] md:grid-cols-2">
+            <li>Status: {online ? "running" : "not running"}</li>
+            <li>Tracker file: {health?.excelStoreConnected ? "applications.xlsx is connected" : "not connected"}</li>
+            <li>Job boards: {health?.providersCount ?? "unknown"}</li>
+            <li>Applications are never submitted for you</li>
+          </ul>
+          {providerHealth?.providers && (
+            <>
+              <h3 className="m-0 mb-2 mt-5 text-[20px] font-extrabold">
+                Job boards working: {providerHealth.healthy} of {providerHealth.total}
+              </h3>
+              <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 text-[14px] md:grid-cols-4">
+                {providerHealth.providers.map((p) => (
+                  <li key={p.name} className="flex items-center gap-2 capitalize">
+                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.status === "available" ? "var(--band-good)" : "var(--band-below)" }} />
+                    <span className="truncate" title={p.status === "available" ? "Working" : p.error || "Not working"}>
+                      {p.name}
+                      <span className="sr-only">{p.status === "available" ? ", working" : ", not working"}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      </div>
     </SalvoConnectionGuard>
   );
 }

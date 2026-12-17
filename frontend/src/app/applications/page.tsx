@@ -126,19 +126,19 @@ export default function ApplicationsTrackerPage() {
     <SalvoConnectionGuard>
       <div className="max-w-[1400px] mx-auto space-y-8 pb-10">
         {/* Pipeline: each stage is a count and a filter */}
-        <section aria-label="Pipeline" className="border-y" style={{ borderColor: "var(--line)" }}>
+        <section aria-label="Pipeline" className="border-y" style={{ borderColor: "var(--rule)" }}>
           <ol className="grid grid-cols-4 sm:grid-cols-7">
             {STAGES.map((s, i) => {
               const on = stage === s.key;
               return (
-                <li key={s.key} className={`border-b sm:border-b-0 ${i % 4 ? "border-l" : ""} sm:border-l sm:first:border-l-0`} style={{ borderColor: "var(--line)" }}>
+                <li key={s.key} className={`border-b sm:border-b-0 ${i % 4 ? "border-l" : ""} sm:border-l sm:first:border-l-0`} style={{ borderColor: "var(--rule)" }}>
                   <button
                     onClick={() => setStage(on ? null : s.key)}
                     aria-pressed={on}
                     className="w-full min-h-[44px] text-left px-3 sm:px-4 py-4 transition-colors"
-                    style={on ? { background: "var(--ink)", color: "var(--paper)" } : undefined}
+                    style={on ? { background: "var(--ink)", color: "var(--page)" } : undefined}
                   >
-                    <span className="flex items-center gap-1.5 font-mono-label" style={{ color: on ? "inherit" : "var(--ink-muted)" }}>
+                    <span className="flex items-center gap-1.5 font-mono-label" style={{ color: on ? "inherit" : "var(--muted)" }}>
                       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: on ? "currentColor" : s.color }} />
                       {s.label}
                     </span>
@@ -154,14 +154,14 @@ export default function ApplicationsTrackerPage() {
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative flex-1 min-w-[220px] max-w-md">
             <span className="sr-only">Search companies and roles</span>
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--ink-muted)" }} aria-hidden />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--muted)" }} aria-hidden />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search companies and roles"
               className="w-full pl-9 pr-3 py-2.5 rounded-[6px] border bg-transparent text-sm outline-none focus-visible:border-[var(--ink)]"
-              style={{ borderColor: "var(--line)" }}
+              style={{ borderColor: "var(--rule)" }}
             />
           </label>
 
@@ -191,7 +191,7 @@ export default function ApplicationsTrackerPage() {
         </div>
 
         {stage && (
-          <p className="text-sm flex items-center gap-2" style={{ color: "var(--ink-muted)" }}>
+          <p className="text-sm flex items-center gap-2" style={{ color: "var(--muted)" }}>
             Showing {STAGES.find((s) => s.key === stage)?.label.toLowerCase()} only.
             <button onClick={() => setStage(null)} className="link-underline font-semibold" style={{ color: "var(--ink)" }}>
               Show all
@@ -238,7 +238,7 @@ function Board({ apps, only, ...actions }: { apps: ApplicationRecord[]; only: St
   const columns = only ? STAGES.filter((s) => s.key === only) : STAGES;
 
   return (
-    <div className="grid grid-flow-col auto-cols-[minmax(260px,1fr)] gap-4 overflow-x-auto pb-3 -mx-1 px-1 snap-x" data-lenis-prevent-horizontal>
+    <div className="grid grid-flow-col auto-cols-[minmax(260px,1fr)] gap-4 overflow-x-auto pb-3 -mx-1 px-1 snap-x">
       {columns.map((s) => {
         const items = apps.filter((a) => statusOf(a) === s.key);
         return (
@@ -261,12 +261,12 @@ function Board({ apps, only, ...actions }: { apps: ApplicationRecord[]; only: St
               if (url) actions.moveTo(url, s.key);
             }}
           >
-            <header className="flex items-center justify-between px-3 py-2.5 border-b" style={{ borderColor: "var(--line)" }}>
+            <header className="flex items-center justify-between px-3 py-2.5 border-b" style={{ borderColor: "var(--rule)" }}>
               <h2 className="m-0 flex items-center gap-2 font-sans text-[15px] font-semibold" style={{ color: "var(--ink)" }}>
                 <span className="w-2 h-2 rounded-full" style={{ background: s.color }} />
                 {s.label}
               </h2>
-              <span className="font-mono-label tabular" style={{ color: "var(--ink-muted)" }}>{items.length}</span>
+              <span className="font-mono-label tabular" style={{ color: "var(--muted)" }}>{items.length}</span>
             </header>
             <ul className="flex-1 p-2 space-y-2">
               {items.map((a) => (
@@ -275,7 +275,7 @@ function Board({ apps, only, ...actions }: { apps: ApplicationRecord[]; only: St
                 </li>
               ))}
               {items.length === 0 && (
-                <li className="h-20 grid place-items-center text-xs rounded-[4px] border border-dashed" style={{ color: "var(--ink-muted)", borderColor: "var(--line)" }}>
+                <li className="h-20 grid place-items-center text-xs rounded-[4px] border border-dashed" style={{ color: "var(--muted)", borderColor: "var(--rule)" }}>
                   Drop a card here
                 </li>
               )}
@@ -306,7 +306,7 @@ function Card({ app, editing, setEditing, moveTo, saveNote }: { app: Application
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="font-semibold text-[15px] leading-snug line-clamp-2" title={app.title}>{app.title}</h3>
-          <p className="text-sm truncate" style={{ color: "var(--ink-muted)" }} title={app.company}>{app.company}</p>
+          <p className="text-sm truncate" style={{ color: "var(--muted)" }} title={app.company}>{app.company}</p>
         </div>
         <span className="shrink-0 rounded-md px-1.5 py-1 font-display text-[20px] font-black tabular leading-none" style={bandBadgeStyle(bandFor(fit))} title={`Fit ${fit} out of 100`}>
           {fit}
@@ -318,10 +318,10 @@ function Card({ app, editing, setEditing, moveTo, saveNote }: { app: Application
       {editing === app.url ? (
         <NoteEditor initial={app.notes || ""} onSave={(t) => saveNote(app.url, t)} onCancel={() => setEditing(null)} />
       ) : (
-        app.notes && <p className="text-[13px] italic leading-snug line-clamp-3" style={{ color: "var(--ink-muted)" }}>{app.notes}</p>
+        app.notes && <p className="text-[13px] italic leading-snug line-clamp-3" style={{ color: "var(--muted)" }}>{app.notes}</p>
       )}
 
-      <div className="flex items-center gap-1 pt-2 border-t" style={{ borderColor: "var(--line)" }}>
+      <div className="flex items-center gap-1 pt-2 border-t" style={{ borderColor: "var(--rule)" }}>
         <StatusSelect value={status} onChange={(s) => moveTo(app.url, s)} label={`Stage for ${app.title} at ${app.company}`} />
         <IconButton label={app.notes ? "Edit note" : "Add note"} onClick={() => setEditing(app.url)}>
           <NotebookPen size={15} />
@@ -336,12 +336,12 @@ function Card({ app, editing, setEditing, moveTo, saveNote }: { app: Application
 
 function ListView({ apps, editing, setEditing, moveTo, saveNote }: { apps: ApplicationRecord[] } & RowActions) {
   return (
-    <div className="overflow-x-auto border-t" style={{ borderColor: "var(--line)" }}>
+    <div className="overflow-x-auto border-t" style={{ borderColor: "var(--rule)" }}>
       <table className="w-full text-sm min-w-[860px]">
         <thead>
-          <tr className="text-left font-mono-label" style={{ color: "var(--ink-muted)" }}>
+          <tr className="text-left font-mono-label" style={{ color: "var(--muted)" }}>
             {["Fit", "Role", "Stage", "Applied", "Location", "Note", ""].map((h, i) => (
-              <th key={i} scope="col" className="font-normal py-3 px-3 border-b" style={{ borderColor: "var(--line)" }}>{h}</th>
+              <th key={i} scope="col" className="font-normal py-3 px-3 border-b" style={{ borderColor: "var(--rule)" }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -349,26 +349,26 @@ function ListView({ apps, editing, setEditing, moveTo, saveNote }: { apps: Appli
           {apps.map((a) => {
             const fit = fitOf(a);
             return (
-              <tr key={a.url} data-app={a.url} className="match-row align-top border-b" style={{ borderColor: "var(--line)" }}>
+              <tr key={a.url} data-app={a.url} className="match-row align-top border-b" style={{ borderColor: "var(--rule)" }}>
                 <td className="py-3 px-3">
                   <span className="inline-block rounded-md px-1.5 py-1 font-display text-[20px] font-black tabular leading-none" style={bandBadgeStyle(bandFor(fit))}>{fit}</span>
                 </td>
                 <td className="py-3 px-3 max-w-[280px]">
                   <span className="block font-semibold leading-snug line-clamp-2" title={a.title}>{a.title}</span>
-                  <span className="block truncate" style={{ color: "var(--ink-muted)" }} title={a.company}>{a.company}</span>
+                  <span className="block truncate" style={{ color: "var(--muted)" }} title={a.company}>{a.company}</span>
                 </td>
                 <td className="py-3 px-3">
                   <StatusSelect value={statusOf(a)} onChange={(s) => moveTo(a.url, s)} label={`Stage for ${a.title} at ${a.company}`} />
                 </td>
-                <td className="py-3 px-3 whitespace-nowrap tabular" style={{ color: "var(--ink-muted)" }}>{shortDate(a.appliedOn) || "Not yet"}</td>
-                <td className="py-3 px-3 max-w-[180px]" style={{ color: "var(--ink-muted)" }}>
+                <td className="py-3 px-3 whitespace-nowrap tabular" style={{ color: "var(--muted)" }}>{shortDate(a.appliedOn) || "Not yet"}</td>
+                <td className="py-3 px-3 max-w-[180px]" style={{ color: "var(--muted)" }}>
                   <span className="line-clamp-2">{a.location || "Not listed"}</span>
                 </td>
                 <td className="py-3 px-3 w-[280px]">
                   {editing === a.url ? (
                     <NoteEditor initial={a.notes || ""} onSave={(t) => saveNote(a.url, t)} onCancel={() => setEditing(null)} />
                   ) : (
-                    <button onClick={() => setEditing(a.url)} className="text-left w-full line-clamp-2" style={{ color: a.notes ? "var(--ink)" : "var(--ink-muted)" }}>
+                    <button onClick={() => setEditing(a.url)} className="text-left w-full line-clamp-2" style={{ color: a.notes ? "var(--ink)" : "var(--muted)" }}>
                       {a.notes || "Add a note"}
                     </button>
                   )}
@@ -391,7 +391,7 @@ function Meta({ app }: { app: ApplicationRecord }) {
   const parts = [app.location, app.appliedOn && `Applied ${shortDate(app.appliedOn)}`].filter(Boolean);
   if (!parts.length) return null;
   return (
-    <p className="text-xs line-clamp-1" style={{ color: "var(--ink-muted)" }}>
+    <p className="text-xs line-clamp-1" style={{ color: "var(--muted)" }}>
       {parts.join(", ")}
     </p>
   );
@@ -404,7 +404,7 @@ function StatusSelect({ value, onChange, label }: { value: Status; onChange: (s:
       onChange={(e) => onChange(e.target.value as Status)}
       aria-label={label}
       className="font-mono-label rounded-[4px] border bg-transparent px-2 py-1.5 mr-auto cursor-pointer"
-      style={{ borderColor: "var(--line)", color: "var(--ink)" }}
+      style={{ borderColor: "var(--rule)", color: "var(--ink)" }}
     >
       {STAGES.map((s) => (
         <option key={s.key} value={s.key}>{s.label}</option>
@@ -457,14 +457,14 @@ function NoteEditor({ initial, onSave, onCancel }: { initial: string; onSave: (t
         aria-label="Note"
         placeholder="Who you talked to, what's next"
         className="w-full rounded-[4px] border bg-transparent p-2 text-[13px] leading-snug outline-none focus-visible:border-[var(--ink)] resize-y"
-        style={{ borderColor: "var(--line)" }}
+        style={{ borderColor: "var(--rule)" }}
       />
       <div className="flex items-center gap-2">
         <button onClick={() => onSave(text.trim())} className="btn-ink !py-1.5 !px-3 text-xs">Save</button>
         <button onClick={onCancel} className="btn-line !py-1.5 !px-3 text-xs">
           <X size={12} aria-hidden /> Cancel
         </button>
-        <span className="font-mono-label ml-auto hidden sm:inline" style={{ color: "var(--ink-muted)" }}>Ctrl + Enter</span>
+        <span className="font-mono-label ml-auto hidden sm:inline" style={{ color: "var(--muted)" }}>Ctrl + Enter</span>
       </div>
     </div>
   );
@@ -472,7 +472,7 @@ function NoteEditor({ initial, onSave, onCancel }: { initial: string; onSave: (t
 
 function Segmented({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; icon?: React.ReactNode }[] }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center p-0.5 rounded-[6px] border" style={{ borderColor: "var(--line)" }}>
+    <div role="group" aria-label={label} className="flex items-center p-0.5 rounded-[6px] border" style={{ borderColor: "var(--rule)" }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -481,7 +481,7 @@ function Segmented({ label, value, onChange, options }: { label: string; value: 
             onClick={() => onChange(o.value)}
             aria-pressed={on}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-sm font-medium transition-colors"
-            style={on ? { background: "var(--ink)", color: "var(--paper)" } : { color: "var(--ink-muted)" }}
+            style={on ? { background: "var(--ink)", color: "var(--page)" } : { color: "var(--muted)" }}
           >
             {o.icon}
             {o.label}
@@ -496,7 +496,7 @@ function Empty({ title, body, children }: { title: string; body: string; childre
   return (
     <div className="py-16 max-w-md space-y-3">
       <p className="m-0 font-display text-[32px] font-extrabold">{title}</p>
-      <p style={{ color: "var(--ink-muted)" }}>{body}</p>
+      <p style={{ color: "var(--muted)" }}>{body}</p>
       <div className="pt-2">{children}</div>
     </div>
   );

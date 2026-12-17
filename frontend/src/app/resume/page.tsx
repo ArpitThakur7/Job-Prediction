@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { useToast } from "@/context/ToastContext";
 import { useApp } from "@/context/AppContext";
 
@@ -503,7 +503,7 @@ export default function OverleafResumeStudio() {
                 )}
               </div>
               <p className="text-xs text-slate-400 font-sans">
-                How well an applicant tracking system can read it: layout, sections and keywords. Each job's fit score is on its job page.
+                How well an applicant tracking system can read it: layout, sections and keywords. Each job&apos;s fit score is on its job page.
               </p>
             </div>
           </div>

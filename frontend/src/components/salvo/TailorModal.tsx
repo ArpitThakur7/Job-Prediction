@@ -21,7 +21,7 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
   const [result, setResult] = useState<TailorResult | null>(null);
   const [manualPrompt, setManualPrompt] = useState<{ systemPrompt: string; jdText: string } | null>(null);
   const [manualInputJson, setManualInputJson] = useState("");
-  const [prepStatus, setPrepStatus] = useState<any>(null);
+  const [prepStatus, setPrepStatus] = useState<{ filled?: string[]; notice?: string; needsReview?: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resumeMissing, setResumeMissing] = useState(false);
   const reduce = useReducedMotion();
@@ -47,9 +47,9 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
         if (!res.ok) throw new Error(res.error || "Tailoring failed");
         setResult(res);
       }
-    } catch (err: any) {
+    } catch (err) {
       if (err instanceof SalvoApiError && err.code === "RESUME_MISSING") setResumeMissing(true);
-      else setError(err.message || "Tailoring didn't finish. Try again.");
+      else setError((err as Error).message || "Tailoring didn't finish. Try again.");
     } finally {
       setLoading(false);
     }
@@ -70,8 +70,8 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
       if (!res.ok) throw new Error(res.error || "The pasted resume couldn't be turned into a PDF.");
       setResult(res);
       setManualPrompt(null);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err as Error).message);
     } finally {
       setLoading(false);
     }
@@ -84,8 +84,8 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
       const res = await salvoClient.prepJob(job.url);
       if (!res.ok) throw new Error(res.error || "The application form didn't open.");
       setPrepStatus(res);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err as Error).message);
     } finally {
       setPrepLoading(false);
     }
@@ -238,7 +238,7 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
                 <div role="status" className="rounded-xl border p-3 text-[14px]" style={{ borderColor: "var(--band-good)" }}>
                   <b className="block font-semibold">Filled in: {prepStatus.filled?.join(", ") || "your details"}</b>
                   {prepStatus.notice && <p className="m-0 mt-1">{prepStatus.notice}</p>}
-                  {prepStatus.needsReview?.length > 0 && <p className="m-0 mt-1">Still needs your answer: {prepStatus.needsReview.join(", ")}</p>}
+                  {(prepStatus.needsReview?.length ?? 0) > 0 && <p className="m-0 mt-1">Still needs your answer: {prepStatus.needsReview?.join(", ")}</p>}
                 </div>
               ) : (
                 <button type="button" onClick={handleLaunchPrep} disabled={prepLoading} className="btn-ink min-h-[44px] disabled:opacity-60">

@@ -308,7 +308,7 @@ export default function ResumeAnalyzer() {
 
   const cleanCandidateName = (name?: string) => {
     if (!name) return "Candidate";
-    let cleaned = name.replace(/^[|\-•*–\s]+/, "").replace(/[|\-•*–\s]+$/, "").trim();
+    const cleaned = name.replace(/^[|\-•*–\s]+/, "").replace(/[|\-•*–\s]+$/, "").trim();
     if (cleaned.includes("linkedin.com") || cleaned.includes("http") || cleaned.includes("@") || cleaned.startsWith("|")) {
       const match = cleaned.match(/linkedin\.com\/in\/([a-zA-Z0-9_\-]+)/i);
       if (match && match[1]) {
@@ -736,7 +736,7 @@ export default function ResumeAnalyzer() {
           {/* Match Results Header */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h1 className="m-0 font-display text-[40px] font-black leading-none">How you fit live jobs</h1>
+              <h2 className="m-0 font-display text-[36px] font-black leading-none">How you fit live jobs</h2>
             </div>
             <div className="flex gap-2">
               <button

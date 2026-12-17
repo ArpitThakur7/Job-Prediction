@@ -21,7 +21,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
   const [completedCount, setCompletedCount] = useState(0);
   const [foundJobs, setFoundJobs] = useState(0);
   const [logs, setLogs] = useState<string[]>([]);
-  const [finishedStats, setFinishedStats] = useState<any>(null);
+  const [finishedStats, setFinishedStats] = useState<{ total?: number; title?: number; location?: number; experience?: number; kept?: number } | null>(null);
 
   const [problem, setProblem] = useState<"" | "PROFILE_MISSING" | "OFFLINE">("");
   const reduce = useReducedMotion();

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { salvoClient, EngineHealth } from "@/lib/salvoClient";
 
 interface SalvoConnectionGuardProps {
@@ -56,8 +56,8 @@ export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
   if (checking) {
     return (
       <div className="flex flex-col items-center justify-center py-24 space-y-3">
-        <div className="w-9 h-9 border-[3px] rounded-full animate-spin" style={{ borderColor: "var(--theme-badge-bg)", borderTopColor: "var(--theme-primary)" }} />
-        <span className="text-sm" style={{ color: "var(--theme-text-muted)" }}>Connecting to the Salvo engine…</span>
+        <div className="w-9 h-9 border-[3px] rounded-full animate-spin" style={{ borderColor: "rgba(76, 125, 255, 0.12)", borderTopColor: "var(--band-strong-text)" }} />
+        <span className="text-sm" style={{ color: "var(--muted)" }}>Connecting to the Salvo engine…</span>
       </div>
     );
   }
@@ -77,10 +77,10 @@ export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
           className="glass rounded-[22px] px-5 py-3.5 mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
           role="status"
         >
-          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: "var(--fit-mid)" }} />
+          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: "#9A6408" }} />
           <p className="flex-1 min-w-[16rem]">
             <strong className="font-semibold">Showing your last saved scan.</strong>{" "}
-            <span style={{ color: "var(--theme-text-muted)" }}>
+            <span style={{ color: "var(--muted)" }}>
               Start the Salvo engine to scan for new jobs: <code className="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[13px]">cd engine && node server.mjs</code>, or run <code className="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[13px]">run.bat</code> to start everything.
             </span>
           </p>
@@ -94,7 +94,7 @@ export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
                 checkHealth();
               }}
               className="px-3 py-1.5 rounded-xl font-semibold hover:bg-black/5 dark:hover:bg-white/10"
-              style={{ color: "var(--theme-primary)" }}
+              style={{ color: "var(--band-strong-text)" }}
             >
               Try again
             </button>

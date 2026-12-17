@@ -38,7 +38,7 @@ export function formatInlineText(text: string, isDark: boolean = true): React.Re
         <code
           key={index}
           className={`font-mono text-[11px] px-1.5 py-0.5 rounded ${
-            isDark ? "bg-white/10 text-[#00ff88] border border-white/10" : "bg-slate-100 text-indigo-700 border border-slate-200"
+            isDark ? "bg-white/15 text-white border border-white/20" : "bg-white text-[var(--ink)] border border-[var(--rule)]"
           }`}
         >
           {codeText}
@@ -66,7 +66,7 @@ export function formatInlineText(text: string, isDark: boolean = true): React.Re
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[#38bdf8] hover:underline font-semibold"
+          className="underline underline-offset-4 font-semibold"
         >
           {label}
         </a>
@@ -102,7 +102,7 @@ export default function FormattedMarkdown({
       <ListTag
         key={listKey}
         className={`my-2 space-y-1.5 pl-5 ${
-          currentList.type === "ul" ? "list-disc marker:text-[#00ff88]" : "list-decimal marker:text-indigo-400"
+          currentList.type === "ul" ? "list-disc" : "list-decimal"
         } ${isDark ? "text-slate-200" : "text-slate-700"}`}
       >
         {currentList.items.map((item, idx) => (

@@ -69,7 +69,7 @@ const pageTitles: Record<string, string> = {
   "/coach": "Career coach",
   "/account": "Account",
   "/settings": "Settings",
-  "/settings/salvo": "Salvo engine settings",
+  "/settings/salvo": "Job preferences",
 };
 
 function isActive(pathname: string, href: string) {
@@ -117,7 +117,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
             ))}
           </nav>
 
-          <div className="pt-3 mt-3 space-y-0.5 border-t" style={{ borderColor: "var(--glass-line)" }}>
+          <div className="pt-3 mt-3 space-y-0.5 border-t" style={{ borderColor: "var(--rule)" }}>
             {footerNav.map((item) => (
               <SideLink key={item.href} item={item} active={isActive(pathname, item.href)} />
             ))}
@@ -157,11 +157,11 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
             <Link
               href="/account"
               className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-sm font-semibold border"
-              style={{ borderColor: "var(--line)" }}
+              style={{ borderColor: "var(--rule)" }}
             >
               <span
                 className="w-7 h-7 rounded-full grid place-items-center text-xs font-bold"
-                style={{ background: "var(--ink)", color: "var(--paper)" }}
+                style={{ background: "var(--ink)", color: "var(--page)" }}
               >
                 {user?.full_name?.charAt(0).toUpperCase() || <UserRound size={14} />}
               </span>
@@ -236,7 +236,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
                       <Icon size={16} />
                       {item.name}
                     </span>
-                    {item.desc && <span className="text-xs" style={{ color: "var(--theme-text-muted)" }}>{item.desc}</span>}
+                    {item.desc && <span className="text-xs" style={{ color: "var(--muted)" }}>{item.desc}</span>}
                   </Link>
                 );
               })}
@@ -325,8 +325,8 @@ function FletchMark() {
   return (
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden>
       <rect width="32" height="32" rx="6" fill="var(--ink)" />
-      <path d="M8 24 24 8" stroke="var(--paper)" strokeWidth="2" strokeLinecap="round" />
-      <path d="M18.5 8H24v5.5" stroke="var(--paper)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M8 24 24 8" stroke="var(--page)" strokeWidth="2" strokeLinecap="round" />
+      <path d="M18.5 8H24v5.5" stroke="var(--page)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       <path d="M8 24v-5l3 2M8 24h5l-2-3" stroke="var(--band-strong)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </svg>
   );

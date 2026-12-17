@@ -53,8 +53,8 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
           setLoading(false);
           return;
         }
-      } catch (err: any) {
-        console.warn("Direct getJob returned error, trying fallback search:", err?.message);
+      } catch (err) {
+        console.warn("Direct getJob returned error, trying fallback search:", (err as Error)?.message);
       }
 
       // 2. Client-side fallback: search jobs feed
@@ -76,7 +76,7 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
           setLoading(false);
           return;
         }
-      } catch (feedErr: any) {
+      } catch (feedErr) {
         console.error("Feed fallback error:", feedErr);
       }
 
@@ -99,11 +99,11 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
           duration: 8000,
         });
       }
-    } catch (err: any) {
+    } catch (err) {
       if (err instanceof SalvoApiError && err.isConflict) {
         addToast({ type: "warning", title: "The tracker file is open in Excel", message: "Close it in Excel, then try again.", duration: 6000 });
       } else {
-        addToast({ type: "error", title: "Couldn't open the application form", message: err.message });
+        addToast({ type: "error", title: "Couldn't open the application form", message: (err as Error).message });
       }
     } finally {
       setPrepping(false);
