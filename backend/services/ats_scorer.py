@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from backend.services.structured_extractor import StructuredResumeSchema
 from backend.services.embedder import generate_embedding
+from backend.services.experience import extract_experience_years
 
 logger = logging.getLogger("backend.services.ats_scorer")
 
@@ -107,20 +108,9 @@ def _cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
     return dot / (norm1 * norm2)
 
 
-def _extract_years_from_date_range(start_str: str, end_str: str) -> float:
-    """Helper to parse year durations from date strings like '2021', 'Present', 'Jan 2020'."""
-    current_year = datetime.datetime.now().year
-    
-    def parse_year(s: str) -> int:
-        if not s or "present" in s.lower() or "current" in s.lower():
-            return current_year
-        match = re.search(r"\b(20\d{2}|19\d{2})\b", s)
-        return int(match.group(1)) if match else current_year
-
-    start_yr = parse_year(start_str)
-    end_yr = parse_year(end_str)
-    duration = max(0.5, float(end_yr - start_yr + 1))
-    return duration
+def _experience_years(entries) -> float:
+    """Merged work years for structured experience entries (shared reader, overlaps merged)."""
+    return extract_experience_years("Experience\n" + "\n".join(f"{e.start_date} - {e.end_date}" for e in entries))
 
 
 def calculate_parse_confidence(structured: StructuredResumeSchema, raw_text: str) -> float:
@@ -230,7 +220,7 @@ def score_resume_ats(
     embedded_skills_recency: Dict[str, float] = {}
 
     for exp in structured.experience:
-        duration = _extract_years_from_date_range(exp.start_date, exp.end_date)
+        duration = _experience_years([exp])
         exp_text = (exp.title + " " + exp.company + " " + " ".join(exp.bullets)).lower()
         
         # Check if experience is recent (<3 years ago)
@@ -471,9 +461,7 @@ def score_resume_ats(
             all_skills = list(set(
                 [s.strip() for s in structured.skills.technical + structured.skills.soft + structured.skills.tools if s.strip()]
             ))
-            exp_years = 0.0
-            for exp in structured.experience:
-                exp_years += _extract_years_from_date_range(exp.start_date, exp.end_date)
+            exp_years = _experience_years(structured.experience)
 
             edu_degree = structured.education[0].degree if structured.education else "Bachelors"
             resume_dict = {

@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Set, Union
 
 import numpy as np
 
+from backend.services.experience import extract_experience_years  # noqa: F401  (re-exported for existing imports)
 from ml.skills import canonical_skill_set, extract_skills
 from ml.text_utils import strip_html
 
@@ -432,31 +433,6 @@ EDUCATION_SCORE: Dict[str, int] = {
 }
 
 
-def extract_experience_years(text: str) -> int:
-    """Years of experience mentioned in text (ignores ages / DOB)."""
-    if not isinstance(text, str) or not text:
-        return 0
-    text_clean = re.sub(
-        r"(?i)\b(?:age|dob|date\s+of\s+birth|born)\s*[:=\-]?\s*\d+\s*(?:years?|yrs?)?\s*(?:old|of\s+age)?\b",
-        " ",
-        text,
-    )
-    text_clean = re.sub(r"(?i)\b\d+\s*(?:years?|yrs?)\s*(?:old|of\s+age)\b", " ", text_clean)
-    exp_matches = re.findall(
-        r"(?i)\b(\d+)\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:work\s+|professional\s+|relevant\s+)?experience\b",
-        text_clean,
-    )
-    if exp_matches:
-        valid_vals = [int(v) for v in exp_matches if 0 <= int(v) <= 45]
-        if valid_vals:
-            return max(valid_vals)
-    matches = re.findall(r"(\d+)\+?\s*years?\s*(of)?\s*(experience)?", text_clean, re.IGNORECASE)
-    if not matches:
-        return 0
-    valid_fallback = [int(m[0]) for m in matches if int(m[0]) < 18]
-    return max(valid_fallback) if valid_fallback else 0
-
-
 def extract_education(text: str) -> str:
     """Highest-priority education level keyword found in text (EDUCATION_MAP order)."""
     if not isinstance(text, str):
@@ -586,4 +562,4 @@ def compute_pair_features(
         # bookkeeping (not model features)
         "resume_experience_years": res_exp,
         "job_experience_required": job_exp,
-    }
+    }

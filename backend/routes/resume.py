@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from backend.database import get_collection
 from backend.services.ats_scorer import score_resume_ats, ATSScoreResult, parse_latex_to_structured
+from backend.services.experience import extract_experience_years
 from backend.services.gap_analyzer import perform_skill_gap_analysis, SkillGapAnalysisResult
 from backend.services.resume_storage import store_resume_document, get_resume_history_by_user
 from backend.services.structured_extractor import extract_structured_resume, StructuredResumeSchema, ContactInfo, SkillsCategorized
@@ -129,7 +130,7 @@ async def upload_resume(
                 filename=file.filename or "resume.pdf",
                 skills=all_skills,
                 candidate_name=structured.contact.name,
-                experience_years=len(structured.experience),
+                experience_years=extract_experience_years(extracted["raw_text"]),
             )
         except Exception as k_err:
             logger.debug("Kafka resume event publish skipped: %s", k_err)
