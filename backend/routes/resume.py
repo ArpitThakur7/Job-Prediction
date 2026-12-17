@@ -34,7 +34,6 @@ class DirectATSScoreRequest(BaseModel):
     job_description: Optional[str] = None
     job_required_skills: Optional[List[str]] = Field(default_factory=list)
     role_type: str = "technical"
-    include_ml_prediction: bool = True
 
 
 class ScoreRequest(BaseModel):
@@ -216,13 +215,26 @@ async def override_resume_fields(
     }
 
 
+def _fit_fields(raw_text: str, job_doc: Optional[Dict[str, Any]], job_desc: str, req_skills: List[str]) -> Dict[str, Any]:
+    """fit_score and parts of this resume against the target job; None when no job was given."""
+    if not (job_doc or job_desc or req_skills):
+        return {"fit_score": None, "parts": None}
+    from backend.services.fit_scorer import score_fit
+    job = dict(job_doc or {})
+    job.setdefault("title", "")
+    job["description"] = job_desc
+    job["required_skills"] = req_skills
+    fit = score_fit(raw_text or "", job)
+    return {"fit_score": fit["score"], "parts": fit["parts"], "band": fit["band"]}
+
+
 @router.post("/resume/ats-score")
 @router.post("/api/resume/ats-score")
 async def evaluate_ats_score(payload: DirectATSScoreRequest) -> Dict[str, Any]:
     """
     Direct Dual-Engine ATS Evaluation Endpoint.
     Evaluates raw LaTeX code or text using structural compliance heuristics and the
-    trained 15-feature XGBoost ML matcher against target live jobs or benchmark roles.
+    fit score (score_fit) against the target job when one is given.
     """
     structured: Optional[StructuredResumeSchema] = None
     raw_text: str = ""
@@ -289,12 +301,12 @@ async def evaluate_ats_score(payload: DirectATSScoreRequest) -> Dict[str, Any]:
         job_required_skills=req_skills,
         role_type=payload.role_type or "technical",
         job_data=target_job_doc,
-        include_ml_prediction=payload.include_ml_prediction,
     )
 
     return {
         "success": True,
-        "composite_score": ats_result.composite_score,
+        "quality_score": ats_result.quality_score,
+        "label": ats_result.label,
         "overall_score": ats_result.overall_score,
         "grade_tier": ats_result.grade_tier,
         "parse_confidence_score": ats_result.parse_confidence_score,
@@ -303,7 +315,7 @@ async def evaluate_ats_score(payload: DirectATSScoreRequest) -> Dict[str, Any]:
         "issues": [i.dict() for i in ats_result.issues],
         "matched_keywords": ats_result.matched_keywords,
         "missing_keywords": ats_result.missing_keywords,
-        "ml_prediction": ats_result.ml_prediction.dict() if ats_result.ml_prediction else None,
+        **_fit_fields(raw_text, target_job_doc, job_desc, req_skills),
         "bullet_suggestions": [b.dict() for b in ats_result.bullet_suggestions],
     }
 
@@ -315,7 +327,7 @@ async def score_resume(
     payload: ScoreRequest = ScoreRequest(),
 ) -> Dict[str, Any]:
     """
-    ATS scoring against a target job posting or job description with XGBoost prediction.
+    Resume quality (ATS) score, plus the fit score against the target job when one is given.
     """
     resumes_col = get_collection("resumes")
     doc = resumes_col.find_one({"resume_id": resume_id}) if resumes_col is not None else None
@@ -345,13 +357,13 @@ async def score_resume(
         job_required_skills=req_skills,
         role_type=payload.role_type or "technical",
         job_data=target_job_doc,
-        include_ml_prediction=True,
     )
 
     return {
         "success": True,
         "resume_id": resume_id,
-        "composite_score": ats_result.composite_score,
+        "quality_score": ats_result.quality_score,
+        "label": ats_result.label,
         "overall_score": ats_result.overall_score,
         "grade_tier": ats_result.grade_tier,
         "parse_confidence_score": ats_result.parse_confidence_score,
@@ -359,7 +371,7 @@ async def score_resume(
         "issues": [i.dict() for i in ats_result.issues],
         "matched_keywords": ats_result.matched_keywords,
         "missing_keywords": ats_result.missing_keywords,
-        "ml_prediction": ats_result.ml_prediction.dict() if ats_result.ml_prediction else None,
+        **_fit_fields(raw_text, target_job_doc, job_desc, req_skills),
         "bullet_suggestions": [b.dict() for b in ats_result.bullet_suggestions],
     }
 

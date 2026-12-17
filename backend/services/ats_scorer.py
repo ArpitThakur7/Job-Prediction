@@ -68,16 +68,6 @@ class ATSScoreBreakdown(BaseModel):
     recency_boost: float = 0.0        # Bonus points added for recent skill usage
 
 
-class MLMatchResult(BaseModel):
-    match_probability: float = 0.0
-    predicted_match: int = 0
-    verdict: str = "NO MATCH"
-    confidence: str = "Medium"
-    engine: str = "xgboost"
-    threshold: float = 0.2651
-    features: Dict[str, Any] = Field(default_factory=dict)
-
-
 class BulletSuggestion(BaseModel):
     original: str = ""
     improved: str = ""
@@ -86,7 +76,8 @@ class BulletSuggestion(BaseModel):
 
 class ATSScoreResult(BaseModel):
     overall_score: int = 0
-    composite_score: int = 0
+    quality_score: int = 0  # resume quality (formatting and keywords), not fit to a job
+    label: str = "Resume quality"
     grade_tier: str = "Strong"  # Elite, Strong, Needs Polish, Rejection Risk
     parse_confidence_score: float = 100.0
     role_type: str = "technical"
@@ -94,7 +85,6 @@ class ATSScoreResult(BaseModel):
     issues: List[ATSIssue] = Field(default_factory=list)
     matched_keywords: List[str] = Field(default_factory=list)
     missing_keywords: List[str] = Field(default_factory=list)
-    ml_prediction: Optional[MLMatchResult] = None
     bullet_suggestions: List[BulletSuggestion] = Field(default_factory=list)
 
 
@@ -145,11 +135,10 @@ def score_resume_ats(
     job_required_skills: Optional[List[str]] = None,
     role_type: str = "technical",
     job_data: Optional[Dict[str, Any]] = None,
-    include_ml_prediction: bool = True,
 ) -> ATSScoreResult:
     """
     Calculate ATS compatibility score (0-100) with recency boosting, role-based category matrix,
-    parse confidence metric, and XGBoost 15-feature ML predictive match scoring.
+    and parse confidence metric. Reported as "Resume quality", not fit to a job.
     """
     issues: List[ATSIssue] = []
     role_type = role_type.lower() if role_type.lower() in ROLE_WEIGHT_MATRICES else "technical"
@@ -448,86 +437,14 @@ def score_resume_ats(
     overall = int(round(weighted_total))
     overall = max(0, min(100, overall))
 
-    # -------------------------------------------------------------------------
-    # 6. ML PREDICTIVE FIT (XGBoost 15-Feature Classifier)
-    # -------------------------------------------------------------------------
-    ml_result: Optional[MLMatchResult] = None
-    composite_score = overall
-
-    if include_ml_prediction:
-        try:
-            from backend.services.matcher import _extract_pair_features, _predict_pair_score
-
-            all_skills = list(set(
-                [s.strip() for s in structured.skills.technical + structured.skills.soft + structured.skills.tools if s.strip()]
-            ))
-            exp_years = _experience_years(structured.experience)
-
-            edu_degree = structured.education[0].degree if structured.education else "Bachelors"
-            resume_dict = {
-                "resume_id": "temp_scoring_candidate",
-                "name": structured.contact.name or "Candidate",
-                "email": structured.contact.email or "",
-                "skills": all_skills,
-                "experience_years": exp_years,
-                "education": edu_degree,
-                "category": "INFORMATION-TECHNOLOGY" if role_type == "technical" else "General",
-                "raw_text": raw_text,
-                "summary": structured.summary,
-            }
-
-            if job_data:
-                target_job = job_data
-            elif job_required_skills or job_description:
-                target_job = {
-                    "title": "Software Engineer",
-                    "category": "INFORMATION-TECHNOLOGY" if role_type == "technical" else "General",
-                    "required_skills": job_required_skills or ["Python", "FastAPI", "React", "Docker", "SQL", "Git"],
-                    "experience_years": 1.5,
-                    "location": "Remote",
-                    "description": job_description or "Software Engineer responsible for modern scalable services.",
-                }
-            else:
-                target_job = {
-                    "title": "Software Engineer",
-                    "category": "INFORMATION-TECHNOLOGY",
-                    "required_skills": ["Python", "FastAPI", "React", "Docker", "SQL", "Git", "REST APIs", "CI/CD"],
-                    "experience_years": 1.5,
-                    "location": "Remote",
-                    "description": "Software Engineer developing scalable web microservices, REST APIs, database queries, and CI/CD pipelines.",
-                }
-
-            features = _extract_pair_features(resume_dict, target_job, semantic_sim=0.75 if (job_description or not job_required_skills) else 0.60)
-            pred = _predict_pair_score(features)
-
-            ml_result = MLMatchResult(
-                match_probability=round(pred["match_probability"], 4),
-                predicted_match=pred["predicted_match"],
-                verdict=pred["verdict"],
-                confidence=pred["confidence"],
-                engine=pred.get("engine", "xgboost"),
-                threshold=0.2651,
-                features=features,
-            )
-
-            ml_prob_pct = pred["match_probability"] * 100.0
-            if job_data or job_required_skills:
-                kw_ratio = (len(matched_kw) / max(len(job_required_skills or [1]), 1)) * 100.0
-                composite = int(round(0.35 * overall + 0.45 * ml_prob_pct + 0.20 * kw_ratio))
-            else:
-                composite = int(round(0.55 * overall + 0.45 * ml_prob_pct))
-
-            composite_score = max(0, min(100, composite))
-        except Exception as e:
-            logger.warning("ML prediction failed during ATS scoring: %s. Using structural score.", e)
-            composite_score = overall
+    quality_score = overall
 
     # Determine Grade Tier
-    if composite_score >= 90:
+    if quality_score >= 90:
         grade_tier = "Elite"
-    elif composite_score >= 75:
+    elif quality_score >= 75:
         grade_tier = "Strong"
-    elif composite_score >= 60:
+    elif quality_score >= 60:
         grade_tier = "Needs Polish"
     else:
         grade_tier = "Rejection Risk"
@@ -568,7 +485,7 @@ def score_resume_ats(
 
     return ATSScoreResult(
         overall_score=overall,
-        composite_score=composite_score,
+        quality_score=quality_score,
         grade_tier=grade_tier,
         parse_confidence_score=round(confidence_score, 1),
         role_type=role_type,
@@ -583,7 +500,6 @@ def score_resume_ats(
         issues=issues,
         matched_keywords=matched_kw,
         missing_keywords=missing_kw,
-        ml_prediction=ml_result,
         bullet_suggestions=bullet_suggestions,
     )
 

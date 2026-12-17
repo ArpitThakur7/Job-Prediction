@@ -1,17 +1,10 @@
 """
-ml/semantic.py — resume <-> job semantic similarity, identical at train and serve time.
+ml/semantic.py — resume <-> job meaning similarity for the fit score.
 
-Backends
---------
-* ``minilm``: sentence-transformers ``all-MiniLM-L6-v2`` (CPU only), L2-normalised
-  embeddings, cosine similarity. Embeddings are cached on disk in a small SQLite
-  file (``ml/cache/minilm_embeddings.sqlite``) keyed by sha1(model + normalised text),
-  so the 30k-job training run and repeated serve-time requests only encode a text once.
-* ``tfidf``: cosine of the TF-IDF vectors from the vectorizer fitted by
-  scripts/prepare_dataset.py (``ml/model/tfidf_vectorizer.pkl``).
-
-Both backends normalise text with :func:`prepare_text` first (same cleaning +
-truncation the training data used), so train/serve inputs look alike.
+sentence-transformers ``all-MiniLM-L6-v2`` (CPU only), L2-normalised embeddings,
+cosine similarity. Embeddings are cached on disk in a small SQLite file
+(``ml/cache/minilm_embeddings.sqlite``) keyed by sha1(model + normalised text), so
+repeated requests only encode a text once. If the model can't load, callers get None.
 """
 
 from __future__ import annotations
@@ -33,7 +26,6 @@ logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 MINILM_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 CACHE_PATH = ROOT / "ml" / "cache" / "minilm_embeddings.sqlite"
-DEFAULT_TFIDF_PATH = ROOT / "ml" / "model" / "tfidf_vectorizer.pkl"
 
 #: Max characters fed to either backend. MiniLM truncates at 256 word-pieces
 #: (~1000-1200 chars) anyway; the stored job descriptions are capped at 1000.
@@ -43,7 +35,6 @@ _model = None
 _model_failed = False
 _model_lock = threading.Lock()
 _db_lock = threading.Lock()
-_tfidf_cache: dict = {}
 
 
 def prepare_text(text: object, max_chars: int = MAX_CHARS) -> str:
@@ -74,7 +65,7 @@ def _get_model():
                 _model = SentenceTransformer(MINILM_MODEL_NAME, device="cpu")
             logger.info("Loaded MiniLM (%s) on CPU", MINILM_MODEL_NAME)
         except Exception as exc:  # pragma: no cover - depends on env
-            logger.warning("MiniLM unavailable (%s); semantic similarity falls back to TF-IDF.", exc)
+            logger.warning("MiniLM unavailable (%s); the fit score skips its meaning part.", exc)
             _model_failed = True
             _model = None
     return _model
@@ -174,40 +165,7 @@ def minilm_similarity_many(resume_text: object, job_texts: Iterable[object]) -> 
     return out
 
 
-# ---------------------------------------------------------------------------
-# TF-IDF
-# ---------------------------------------------------------------------------
-
-def load_tfidf(path: Optional[Path] = None):
-    p = Path(path) if path else DEFAULT_TFIDF_PATH
-    key = str(p)
-    if key not in _tfidf_cache:
-        try:
-            import joblib
-            _tfidf_cache[key] = joblib.load(p)
-        except Exception as exc:
-            logger.warning("TF-IDF vectorizer unavailable at %s (%s)", p, exc)
-            _tfidf_cache[key] = None
-    return _tfidf_cache[key]
-
-
-def tfidf_similarity(resume_text: object, job_text: object, vectorizer=None,
-                     path: Optional[Path] = None) -> Optional[float]:
-    """Cosine of TF-IDF vectors (vectorizer output is L2-normalised, so a dot product)."""
-    vec = vectorizer if vectorizer is not None else load_tfidf(path)
-    a, b = prepare_text(resume_text, 100_000), prepare_text(job_text, 1000)
-    if vec is None or not a or not b:
-        return None
-    m = vec.transform([a, b])
-    return float((m[0] @ m[1].T).toarray()[0, 0])
-
-
-def clear_tfidf_cache() -> None:
-    _tfidf_cache.clear()
-
-
 __all__ = [
-    "CACHE_PATH", "MINILM_MODEL_NAME", "embed_texts", "load_tfidf", "minilm_available",
-    "minilm_similarity", "minilm_similarity_many", "prepare_text", "tfidf_similarity",
-    "clear_tfidf_cache",
+    "CACHE_PATH", "MINILM_MODEL_NAME", "embed_texts", "minilm_available",
+    "minilm_similarity", "minilm_similarity_many", "prepare_text",
 ]

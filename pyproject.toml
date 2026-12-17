@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "fletch"
 version = "1.0.0"
-description = "AI-powered job-candidate matching platform using XGBoost"
+description = "Job-hunting app with an explainable rules-based fit score"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
