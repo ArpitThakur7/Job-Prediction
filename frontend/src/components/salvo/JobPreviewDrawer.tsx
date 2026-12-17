@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { Calendar, Copy, ExternalLink, MapPin, Star, X } from "lucide-react";
 import { SalvoJob } from "@/lib/salvoClient";
-import { fitColor, fitLabel, isEarlyCareer, isRemote, jobScore, jobSource } from "@/lib/jobScore";
-import ScoreOrb3D from "./ScoreOrb3D";
+import { isEarlyCareer, isRemote, jobScore, jobSource } from "@/lib/jobScore";
+import ScoreBreakdown from "@/components/score/ScoreBreakdown";
 
 interface JobPreviewDrawerProps {
   job: SalvoJob | null;
@@ -28,6 +28,7 @@ export const JobPreviewDrawer: React.FC<JobPreviewDrawerProps> = ({
   isSaved = false,
 }) => {
   const [copied, setCopied] = useState<"" | "link" | "desc">("");
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -61,21 +62,22 @@ export const JobPreviewDrawer: React.FC<JobPreviewDrawerProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-[#1b1640]/35 backdrop-blur-[6px]"
+            transition={{ duration: 0.2 }}
+            className="absolute inset-0 bg-[#13263A]/40"
           />
 
           <motion.aside
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 32, stiffness: 320 }}
-            className="glass-strong relative w-full max-w-[640px] h-full flex flex-col sm:rounded-l-[32px] overflow-hidden"
+            initial={reduce ? { opacity: 0 } : { x: "100%" }}
+            animate={reduce ? { opacity: 1 } : { x: 0 }}
+            exit={reduce ? { opacity: 0 } : { x: "100%" }}
+            transition={reduce ? { duration: 0.15 } : { type: "spring", duration: 0.45, bounce: 0 }}
+            className="relative flex h-full w-full max-w-[640px] flex-col overflow-hidden bg-white sm:rounded-l-[20px]"
           >
             <header className="p-6 pb-5 flex items-start gap-4">
               <div className="flex-1 min-w-0 space-y-2">
-                <h2 className="font-display text-2xl font-bold leading-tight">{job.title}</h2>
+                <h2 className="m-0 font-display text-[32px] font-extrabold leading-[0.95]">{job.title}</h2>
                 <p className="font-semibold">{job.company}</p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" style={{ color: "var(--theme-text-muted)" }}>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" style={{ color: "var(--muted)" }}>
                   <span className="inline-flex items-center gap-1">
                     <MapPin size={14} /> {job.location || "Location not listed"}
                   </span>
@@ -84,40 +86,46 @@ export const JobPreviewDrawer: React.FC<JobPreviewDrawerProps> = ({
                       <Calendar size={14} /> Posted {new Date(job.postedAt).toLocaleDateString()}
                     </span>
                   )}
-                  <span className="capitalize">via {jobSource(job).replace(/-/g, " ")}</span>
+                  <span>Found on {jobSource(job).replace(/-/g, " ")}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {isRemote(job) && <Pill>Remote</Pill>}
                   {isEarlyCareer(job) && <Pill>Early career</Pill>}
-                  {job.verdict && <Pill>{job.verdict}</Pill>}
                 </div>
               </div>
               <div className="flex items-center gap-1">
                 {onToggleSave && (
                   <button
                     onClick={() => onToggleSave(job)}
-                    className="p-2.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10"
+                    className="icon-btn !h-11 !w-11"
+                    aria-pressed={isSaved}
                     aria-label={isSaved ? "Remove from saved" : "Save job"}
                     title={isSaved ? "Remove from saved" : "Save job"}
                   >
-                    <Star size={18} fill={isSaved ? "#F5B83D" : "none"} color={isSaved ? "#E9A23B" : "currentColor"} />
+                    <Star size={18} aria-hidden fill={isSaved ? "var(--band-fair)" : "none"} color={isSaved ? "#9A6408" : "currentColor"} />
                   </button>
                 )}
-                <button onClick={onClose} className="p-2.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10" aria-label="Close (Esc)" title="Close (Esc)">
-                  <X size={18} />
+                <button onClick={onClose} className="icon-btn !h-11 !w-11" aria-label="Close" title="Close (Esc)">
+                  <X size={18} aria-hidden />
                 </button>
               </div>
             </header>
 
             <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-6">
-              <FitBreakdown job={job} />
+              <ScoreBreakdown
+                score={jobScore(job)}
+                parts={job.scoreParts}
+                matchedSkills={job.matchedSkills}
+                missingSkills={job.missingSkills}
+                source={job.scoreSource}
+              />
 
               {job.reasons && job.reasons.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="font-semibold">Why it matched</h3>
+                  <h3 className="m-0 font-sans text-[16px] font-semibold">Why it matched</h3>
                   <ul className="flex flex-wrap gap-2">
                     {job.reasons.map((r, i) => (
-                      <li key={i} className="text-sm px-3 py-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.06]">
+                      <li key={i} className="rounded-lg px-3 py-1 text-[14px]" style={{ background: "var(--page)" }}>
                         {r}
                       </li>
                     ))}
@@ -127,36 +135,36 @@ export const JobPreviewDrawer: React.FC<JobPreviewDrawerProps> = ({
 
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-semibold">Description</h3>
+                  <h3 className="m-0 font-sans text-[16px] font-semibold">Description</h3>
                   <div className="flex gap-1 text-sm">
-                    <button onClick={() => copy("link", job.url)} className="px-2.5 py-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 inline-flex items-center gap-1.5">
-                      <Copy size={13} /> {copied === "link" ? "Copied" : "Copy link"}
+                    <button onClick={() => copy("link", job.url)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 hover:bg-[var(--page)]">
+                      <Copy size={13} aria-hidden /> {copied === "link" ? "Copied" : "Copy link"}
                     </button>
                     {job.description && (
-                      <button onClick={() => copy("desc", job.description)} className="px-2.5 py-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 inline-flex items-center gap-1.5">
-                        <Copy size={13} /> {copied === "desc" ? "Copied" : "Copy text"}
+                      <button onClick={() => copy("desc", job.description)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 hover:bg-[var(--page)]">
+                        <Copy size={13} aria-hidden /> {copied === "desc" ? "Copied" : "Copy text"}
                       </button>
                     )}
                   </div>
                 </div>
-                <div className="rounded-2xl p-5 bg-white/60 dark:bg-black/20 text-[15px] leading-relaxed whitespace-pre-wrap max-w-[68ch]">
+                <div className="max-w-[68ch] whitespace-pre-wrap rounded-xl p-5 text-[15px] leading-relaxed" style={{ background: "var(--page)" }}>
                   {job.description || "This posting's full text wasn't captured. Open the original post to read it."}
                 </div>
               </section>
 
-              <Link href={`/jobs/detail?url=${encodeURIComponent(job.url)}`} className="inline-block text-sm font-semibold" style={{ color: "var(--theme-primary)" }}>
+              <Link href={`/jobs/detail?url=${encodeURIComponent(job.url)}`} className="inline-block min-h-[44px] py-2 font-semibold underline underline-offset-4">
                 Open the full job page
               </Link>
             </div>
 
-            <footer className="px-6 py-4 flex items-center gap-2 border-t" style={{ borderColor: "var(--glass-line)" }}>
+            <footer className="px-6 py-4 flex items-center gap-2 border-t" style={{ borderColor: "var(--rule)" }}>
               <a
                 href={job.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-2 font-semibold underline underline-offset-4"
               >
-                <ExternalLink size={15} /> Original post
+                <ExternalLink size={15} aria-hidden /> Job post
               </a>
               <span className="flex-1" />
               <button
@@ -164,7 +172,7 @@ export const JobPreviewDrawer: React.FC<JobPreviewDrawerProps> = ({
                   onClose();
                   onTailorClick?.(job);
                 }}
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10"
+                className="btn-line min-h-[44px]"
               >
                 Tailor resume
               </button>
@@ -173,8 +181,7 @@ export const JobPreviewDrawer: React.FC<JobPreviewDrawerProps> = ({
                   onClose();
                   onApplyClick?.(job);
                 }}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
-                style={{ background: "var(--theme-primary)" }}
+                className="btn-ink min-h-[44px]"
               >
                 Apply
               </button>
@@ -186,56 +193,9 @@ export const JobPreviewDrawer: React.FC<JobPreviewDrawerProps> = ({
   );
 };
 
-/** Shows the blended score and the two signals behind it. Never fills in a missing model score. */
-function FitBreakdown({ job }: { job: SalvoJob }) {
-  const score = jobScore(job);
-  const relevance = job.relevanceScore ?? (typeof job.score === "number" ? Math.round((job.score / 5) * 100) : null);
-  const prediction = typeof job.predictionScore === "number" ? job.predictionScore : null;
-
-  return (
-    <section className="rounded-[24px] p-5 bg-white/55 dark:bg-white/[0.04] border flex flex-col sm:flex-row gap-5 items-center" style={{ borderColor: "var(--glass-line)" }}>
-      <div className="flex flex-col items-center gap-1 shrink-0">
-        <ScoreOrb3D score={score} size={92} label="fit" />
-        <span className="text-sm font-semibold" style={{ color: fitColor(score) }}>{fitLabel(score)}</span>
-      </div>
-      <div className="flex-1 w-full space-y-4">
-        <Bar label="Your rules" hint="Title, stack and location match" value={relevance} />
-        <Bar
-          label={job.predictionSource === "model" || prediction === null ? "Prediction model" : "Keyword estimate"}
-          hint={
-            prediction === null
-              ? "Not scored. Start the prediction API to add this signal."
-              : job.predictionSource === "model"
-              ? "The trained model's estimate that this job matches your resume"
-              : "Scored while the prediction API was offline. Rescan with it running for a model score."
-          }
-          value={prediction}
-        />
-      </div>
-    </section>
-  );
-}
-
-function Bar({ label, hint, value }: { label: string; hint: string; value: number | null }) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between text-sm">
-        <span className="font-semibold">{label}</span>
-        <span className="font-bold tabular" style={{ color: value === null ? "var(--theme-text-muted)" : fitColor(value) }}>
-          {value === null ? "—" : `${value}%`}
-        </span>
-      </div>
-      <div className="h-2 rounded-full bg-black/[0.06] dark:bg-white/10 overflow-hidden mt-1.5">
-        {value !== null && <div className="h-full rounded-full" style={{ width: `${value}%`, background: fitColor(value) }} />}
-      </div>
-      <p className="text-xs mt-1" style={{ color: "var(--theme-text-muted)" }}>{hint}</p>
-    </div>
-  );
-}
-
 function Pill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium" style={{ background: "var(--theme-badge-bg)", color: "var(--theme-badge-text)" }}>
+    <span className="rounded-full border px-2.5 py-0.5 text-[13px] font-medium" style={{ borderColor: "var(--rule)" }}>
       {children}
     </span>
   );

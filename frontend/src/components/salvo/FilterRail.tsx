@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import { Search, X } from "lucide-react";
 import { SalvoJob } from "@/lib/salvoClient";
-import { fitColor, jobScore, jobSource } from "@/lib/jobScore";
+import { bandColor, bandFor, jobScore, jobSource } from "@/lib/jobScore";
 
 export type Level = "any" | "early" | "senior";
 export type Market = "global" | "india" | "saved";
@@ -117,8 +117,8 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
       <fieldset>
         <div className="flex items-baseline justify-between mb-2">
           <legend className="font-semibold">Minimum fit</legend>
-          <span className="text-sm font-bold tabular" style={{ color: fitColor(filters.minFit || 100) }}>
-            {filters.minFit}%
+          <span className="text-sm font-bold tabular">
+            {filters.minFit}
           </span>
         </div>
         <div className="flex items-end gap-[2px] h-12 mb-2" aria-hidden>
@@ -129,7 +129,7 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
               <span
                 key={i}
                 className="flex-1 rounded-t-[3px] transition-opacity"
-                style={{ height: `${Math.max(4, (c / peak) * 100)}%`, background: fitColor(bucketStart + 2), opacity: on ? 0.9 : 0.18 }}
+                style={{ height: `${Math.max(4, (c / peak) * 100)}%`, background: bandColor(bandFor(bucketStart + 2)), opacity: on ? 1 : 0.25 }}
               />
             );
           })}
@@ -145,7 +145,7 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
           aria-label="Minimum fit score"
         />
         <p className="text-xs mt-2" style={{ color: "var(--theme-text-muted)" }}>
-          {atOrAbove} of {jobs.length} jobs at {filters.minFit}% or higher
+          {atOrAbove} of {jobs.length} jobs score {filters.minFit} or higher
         </p>
       </fieldset>
 

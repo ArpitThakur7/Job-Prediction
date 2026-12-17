@@ -98,6 +98,8 @@ export interface TailorResult {
     pageCount: number;
     keywordReport: { matched: string[]; missing: string[] };
     projectsUsed: string[];
+    /** AI review produced alongside tailoring (Plan A); also cached for the job page. */
+    review?: Review;
     diff?: Array<{ type: string; description: string }>;
     truthReport?: { verified: boolean; violations: string[] };
   };
@@ -125,6 +127,23 @@ export interface EngineHealth {
 // Error class
 // ---------------------------------------------------------------------------
 
+/** AI second opinion on one job (engine POST /api/jobs/:url/review). */
+export interface Review {
+  score: number;
+  verdict: "Apply" | "Maybe" | "Skip";
+  fits: string[];
+  gaps: string[];
+  reviewedAt: string;
+  resumeHash: string;
+  cached: boolean;
+}
+
+/** Accepts only a well-formed review: an older engine answers these routes with other data. */
+function asReview(x: unknown): Review | null {
+  const r = x as Review | null;
+  return r && typeof r.score === "number" && Array.isArray(r.fits) && Array.isArray(r.gaps) ? r : null;
+}
+
 export class SalvoApiError extends Error {
   public status: number;
   public endpoint: string;
@@ -136,6 +155,11 @@ export class SalvoApiError extends Error {
     this.status = status;
     this.endpoint = endpoint;
     this.body = body;
+  }
+
+  /** Machine-readable error code from the engine (e.g. RESUME_MISSING, NO_AI_KEY, PROFILE_MISSING, NO_REVIEW). */
+  get code(): string | undefined {
+    return this.body?.code;
   }
 
   get isOffline() {
@@ -334,6 +358,24 @@ export const salvoClient = {
     } catch {
       return await safeFetch(`/api/jobs/${encoded}`);
     }
+  },
+
+  /** Cached AI review for this job and the current resume, or null if none yet. Never calls the AI. */
+  async getReview(jobUrl: string): Promise<Review | null> {
+    try {
+      return asReview(await safeFetch(`/api/jobs/${encodeURIComponent(jobUrl)}/review`));
+    } catch (e) {
+      if (e instanceof SalvoApiError && (e.code === "NO_REVIEW" || e.status === 404)) return null;
+      throw e;
+    }
+  },
+
+  /** Runs the AI review (or returns the cached one). Throws SalvoApiError with code RESUME_MISSING or NO_AI_KEY. */
+  async requestReview(jobUrl: string): Promise<Review> {
+    const endpoint = `/api/jobs/${encodeURIComponent(jobUrl)}/review`;
+    const review = asReview(await safeFetch(endpoint, { method: "POST" }));
+    if (!review) throw new SalvoApiError("The engine didn't return a review. Update the engine and try again.", 502, endpoint);
+    return review;
   },
 
   async tailorJob(jobUrl: string, options: { mode: "api" | "manual"; manualJson?: any }): Promise<TailorResult> {

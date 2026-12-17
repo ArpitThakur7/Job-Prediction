@@ -6,37 +6,43 @@
  * canvas, pixel-scaled and click-through, and removes itself when it ends.
  */
 
-export type PixelFxKind = "applied" | "interview" | "offer" | "closed";
+export type PixelFxKind = "applied" | "interview" | "offer" | "closed" | "strong";
 
 type Mod = { meta: { size: number[]; origin: number[]; duration: number; loop?: boolean } };
 
-// Brand colours; the library's defaults are tuned for dark game scenes.
-const VERMILION = ["#1a0b06", "#3d1409", "#6e220f", "#a83516", "#d9461e", "#f0643c", "#f7b9a3", "#ffffff"];
+// City colours (strong-band blue ramp); the library's defaults are tuned for dark game scenes.
+const BLUE = ["#0b1530", "#13263A", "#1d3f9e", "#2F5BE0", "#4C7DFF", "#8fb0ff", "#cddcff", "#ffffff"];
 
 const SPECS: Record<PixelFxKind, { load: () => Promise<Mod>; scale: number; options: (ink: boolean) => Record<string, unknown>; invertOnPaper: boolean }> = {
   applied: {
     load: () => import("@/lib/pixelfx/fx/projectiles/arrow.js"),
     scale: 2,
     invertOnPaper: false,
-    options: (ink) => ({ palette: ["#6e220f", "#b83a17", "#e8e2d6", "#ffffff"], wind: ink ? "#9a9384" : "#6f685c" }),
+    options: () => ({ palette: ["#13263A", "#2F5BE0", "#C9D6E2", "#ffffff"], wind: "#46607A" }),
   },
   interview: {
     load: () => import("@/lib/pixelfx/fx/pickups/collect-burst.js"),
     scale: 2,
     invertOnPaper: true,
-    options: () => ({ palette: VERMILION }),
+    options: () => ({ palette: BLUE }),
+  },
+  strong: {
+    load: () => import("@/lib/pixelfx/fx/pickups/collect-burst.js"),
+    scale: 2,
+    invertOnPaper: true,
+    options: () => ({ palette: BLUE }),
   },
   offer: {
     load: () => import("@/lib/pixelfx/fx/ui/confetti.js"),
     scale: 2,
     invertOnPaper: false,
-    options: (ink) => ({ palette: ["#b83a17", "#f0643c", "#b07a1e", "#2a7347", "#5db37e", "#3c6e8f", ink ? "#ece6da" : "#191713"] }),
+    options: () => ({ palette: ["#2F5BE0", "#4C7DFF", "#6FD3A6", "#3fa77a", "#FFB547", "#d9901a", "#13263A"] }),
   },
   closed: {
     load: () => import("@/lib/pixelfx/fx/spawn/poof.js"),
     scale: 2,
     invertOnPaper: true,
-    options: () => ({ palette: ["#2a2620", "#55504a", "#8a8478", "#bdb6a8", "#e6e0d4", "#ffffff"], stars: ["#b07a1e", "#d9a443", "#ffffff"] }),
+    options: () => ({ palette: ["#13263A", "#2B4259", "#46607A", "#B7C6D6", "#E9F1F7", "#ffffff"], stars: ["#d9901a", "#FFB547", "#ffffff"] }),
   },
 };
 

@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutGrid, List, Radar, RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import { RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import { salvoClient, SalvoJob, SalvoApiError } from "@/lib/salvoClient";
 import { isEarlyCareer, isRemote, isSenior, jobScore, jobSource } from "@/lib/jobScore";
 import { sendFeedback } from "@/lib/feedback";
-import JobCard3D from "@/components/salvo/JobCard3D";
 import JobRowList from "@/components/salvo/JobRowList";
 import JobPreviewDrawer from "@/components/salvo/JobPreviewDrawer";
 import ScanModal from "@/components/salvo/ScanModal";
@@ -14,12 +13,13 @@ import ApplyModal from "@/components/salvo/ApplyModal";
 import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
 import FilterRail, { defaultFilters, Filters, Market, topics } from "@/components/salvo/FilterRail";
 import { useToast } from "@/context/ToastContext";
+import { playPixelFx } from "@/components/fx/pixelFx";
 
-type ViewMode = "grid" | "list";
 type SortBy = "fit" | "newest" | "company";
 
 const SAVED_KEY = "salvo_saved_job_urls";
 const HIDDEN_KEY = "salvo_dismissed_job_urls";
+const CELEBRATED_KEY = "fletch_strong_seen_urls";
 const PAGE_SIZE = 18;
 
 function loadSet(key: string) {
@@ -50,7 +50,6 @@ export default function JobsPage() {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("fit");
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [page, setPage] = useState(1);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -62,6 +61,7 @@ export default function JobsPage() {
   const [applyJob, setApplyJob] = useState<SalvoJob | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const focusUrl = useRef<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   // Browser-only state (localStorage, URL) is read after hydration so the static HTML matches.
   // Links from the home page: ?focus=<job url> opens a job, ?scan=1 opens the scanner.
@@ -164,7 +164,7 @@ export default function JobsPage() {
         } else {
           next.add(job.url);
           sendFeedback(job, "dismiss");
-          addToast({ type: "info", title: "Hidden from your feed", message: "Salvo will learn from this." });
+          addToast({ type: "info", title: "Hidden from your feed", message: job.title });
         }
         storeSet(HIDDEN_KEY, next);
         return next;
@@ -205,10 +205,23 @@ export default function JobsPage() {
   const totalPages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const pageJobs = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const hiddenCount = marketJobs.filter((j) => hidden.has(j.url)).length;
+  const basicScores = allJobs.some((j) => j.scoreSource === "basic");
+
+  // A small reward the first time a job scores 75 or more: one burst on its row, never again for that job.
+  useEffect(() => {
+    if (loading) return;
+    const seen = loadSet(CELEBRATED_KEY);
+    const fresh = pageJobs.filter((j) => jobScore(j) >= 75 && !seen.has(j.url));
+    if (!fresh.length) return;
+    fresh.forEach((j) => seen.add(j.url));
+    storeSet(CELEBRATED_KEY, seen);
+    const row = listRef.current?.querySelector(`[data-url="${CSS.escape(fresh[0].url)}"]`);
+    requestAnimationFrame(() => playPixelFx("strong", row ?? null, false));
+  }, [loading, pageJobs]);
 
   const chips: { label: string; clear: () => void }[] = [];
   if (filters.query) chips.push({ label: `“${filters.query}”`, clear: () => updateFilters({ query: "" }) });
-  if (filters.minFit) chips.push({ label: `Fit ${filters.minFit}%+`, clear: () => updateFilters({ minFit: 0 }) });
+  if (filters.minFit) chips.push({ label: `Score ${filters.minFit} or more`, clear: () => updateFilters({ minFit: 0 }) });
   if (filters.level !== "any") chips.push({ label: filters.level === "early" ? "Early career" : "Senior", clear: () => updateFilters({ level: "any" }) });
   if (filters.remoteOnly) chips.push({ label: "Remote only", clear: () => updateFilters({ remoteOnly: false }) });
   if (filters.topic) chips.push({ label: topics.find((t) => t.id === filters.topic)!.label, clear: () => updateFilters({ topic: "" }) });
@@ -234,7 +247,7 @@ export default function JobsPage() {
   return (
     <SalvoConnectionGuard>
       <div className="max-w-[1400px] mx-auto grid lg:grid-cols-[300px_minmax(0,1fr)] gap-6 items-start">
-        <aside className="glass rounded-[28px] p-5 hidden lg:block sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto" aria-label="Filters">
+        <aside className="hidden rounded-[20px] border bg-white p-5 lg:block sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto" aria-label="Filters">
           {rail}
         </aside>
 
@@ -242,69 +255,53 @@ export default function JobsPage() {
           {/* Toolbar */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="mr-auto">
-              <p className="font-display text-2xl font-bold tabular">
-                {loading ? "Loading jobs…" : `${results.length} ${results.length === 1 ? "job" : "jobs"}`}
+              <p className="m-0 font-display text-[32px] font-extrabold leading-none tabular">
+                {loading ? "Loading jobs" : `${results.length} ${results.length === 1 ? "job" : "jobs"}`}
               </p>
-              <p className="text-sm" style={{ color: "var(--theme-text-muted)" }}>
+              <p className="m-0 mt-1 text-[14px]" style={{ color: "var(--muted)" }}>
                 {market === "saved" ? "Your saved jobs" : market === "india" ? "India market" : "Global and remote"}
                 {scannedAt && `, last scan ${new Date(scannedAt).toLocaleDateString()}`}
               </p>
             </div>
 
             <button
+              type="button"
               onClick={() => setSheetOpen(true)}
-              className="lg:hidden glass inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold"
+              className="btn-line min-h-[44px] lg:hidden"
             >
-              <SlidersHorizontal size={16} /> Filters{chips.length ? ` (${chips.length})` : ""}
+              <SlidersHorizontal size={16} aria-hidden /> Filters{chips.length ? ` (${chips.length})` : ""}
             </button>
 
-            <label className="glass inline-flex items-center gap-2 pl-4 pr-2 py-1.5 rounded-2xl text-sm">
-              <span style={{ color: "var(--theme-text-muted)" }}>Sort</span>
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} className="bg-transparent font-semibold py-1 outline-none">
+            <label className="inline-flex min-h-[44px] items-center gap-2 rounded-[12px] border bg-white pl-4 pr-2 text-[15px]" style={{ borderColor: "var(--rule)" }}>
+              <span style={{ color: "var(--muted)" }}>Sort</span>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} className="bg-transparent py-1 font-semibold outline-none">
                 <option value="fit">Best fit</option>
                 <option value="newest">Newest</option>
-                <option value="company">Company A–Z</option>
+                <option value="company">Company A to Z</option>
               </select>
             </label>
 
-            <div className="glass inline-flex p-1 rounded-2xl" role="group" aria-label="Layout">
-              {(
-                [
-                  ["grid", LayoutGrid, "Cards"],
-                  ["list", List, "List"],
-                ] as const
-              ).map(([id, Icon, label]) => (
-                <button
-                  key={id}
-                  onClick={() => setViewMode(id)}
-                  aria-pressed={viewMode === id}
-                  title={label}
-                  className={`p-2 rounded-xl transition-colors ${viewMode === id ? "bg-white dark:bg-white/15 shadow-sm" : "opacity-60 hover:opacity-100"}`}
-                >
-                  <Icon size={18} />
-                  <span className="sr-only">{label}</span>
-                </button>
-              ))}
-            </div>
-
             <button
+              type="button"
               onClick={() => fetchJobs(true)}
               disabled={refreshing}
-              className="glass p-2.5 rounded-2xl disabled:opacity-50"
-              title="Refresh feed"
-              aria-label="Refresh feed"
+              className="icon-btn !h-11 !w-11 border bg-white disabled:opacity-50"
+              style={{ borderColor: "var(--rule)" }}
+              aria-label="Refresh the feed"
             >
-              <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
+              <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} aria-hidden />
             </button>
 
-            <button
-              onClick={() => setScanOpen(true)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold text-white transition-transform hover:-translate-y-0.5"
-              style={{ background: "var(--theme-primary)" }}
-            >
-              <Radar size={16} /> Scan boards
+            <button type="button" onClick={() => setScanOpen(true)} className="btn-ink min-h-[44px]">
+              Scan job boards
             </button>
           </div>
+
+          {basicScores && (
+            <p className="m-0 rounded-xl border px-4 py-3 text-[15px]" style={{ borderColor: "var(--rule)", background: "var(--panel)", color: "var(--muted)" }}>
+              Some scores are basic scores because the scoring service was offline. They update on their own once it&apos;s back.
+            </p>
+          )}
 
           {chips.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -312,55 +309,37 @@ export default function JobsPage() {
                 <button
                   key={c.label}
                   onClick={c.clear}
-                  className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full text-sm font-medium"
-                  style={{ background: "var(--theme-badge-bg)", color: "var(--theme-badge-text)" }}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border bg-white py-1 pl-3 pr-2 text-[14px] font-medium"
+                  style={{ borderColor: "var(--rule)" }}
                   aria-label={`Remove filter ${c.label}`}
                 >
                   {c.label} <X size={14} />
                 </button>
               ))}
-              <button onClick={resetFilters} className="text-sm font-semibold px-2" style={{ color: "var(--theme-text-muted)" }}>
+              <button onClick={resetFilters} className="min-h-[36px] px-2 text-[14px] font-semibold underline underline-offset-4">
                 Clear all
               </button>
             </div>
           )}
 
           {loading ? (
-            <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-5">
+            <div className="overflow-hidden rounded-[20px] border bg-white" style={{ borderColor: "var(--rule)" }} aria-hidden>
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="glass rounded-[28px] h-[290px] animate-pulse" />
+                <div key={i} className="h-[76px] animate-pulse border-b" style={{ borderColor: "var(--rule)", background: i % 2 ? "#F3F7FA" : "#fff" }} />
               ))}
             </div>
           ) : pageJobs.length > 0 ? (
             <>
-              {viewMode === "grid" ? (
-                <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-5">
-                  {pageJobs.map((job) => (
-                    <JobCard3D
-                      key={job.url}
-                      job={job}
-                      onSelect={setPreviewJob}
-                      onTailorClick={setTailorJob}
-                      onApplyClick={openApply}
-                      onToggleSave={toggleSave}
-                      onDismiss={toggleHidden}
-                      isSaved={saved.has(job.url)}
-                      isDismissed={hidden.has(job.url)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="glass rounded-[28px] overflow-hidden">
-                  <JobRowList
-                    jobs={pageJobs}
-                    onSelectJob={setPreviewJob}
-                    onTailorClick={setTailorJob}
-                    onApplyClick={openApply}
-                    onToggleSave={toggleSave}
-                    savedUrls={saved}
-                  />
-                </div>
-              )}
+              <div ref={listRef} className="overflow-hidden rounded-[20px] border bg-white" style={{ borderColor: "var(--rule)" }}>
+                <JobRowList
+                  jobs={pageJobs}
+                  onSelectJob={setPreviewJob}
+                  onTailorClick={setTailorJob}
+                  onApplyClick={openApply}
+                  onToggleSave={toggleSave}
+                  savedUrls={saved}
+                />
+              </div>
 
               {totalPages > 1 && (
                 <nav className="flex items-center justify-center gap-3 pt-4" aria-label="Pages">
@@ -370,11 +349,11 @@ export default function JobsPage() {
                       setPage((p) => p - 1);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
-                    className="glass px-4 py-2 rounded-2xl text-sm font-semibold disabled:opacity-40"
+                    className="btn-line min-h-[44px] disabled:opacity-40"
                   >
                     Previous
                   </button>
-                  <span className="text-sm tabular" style={{ color: "var(--theme-text-muted)" }}>
+                  <span className="text-[14px] tabular" style={{ color: "var(--muted)" }}>
                     Page {page} of {totalPages}
                   </span>
                   <button
@@ -383,7 +362,7 @@ export default function JobsPage() {
                       setPage((p) => p + 1);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
-                    className="glass px-4 py-2 rounded-2xl text-sm font-semibold disabled:opacity-40"
+                    className="btn-line min-h-[44px] disabled:opacity-40"
                   >
                     Next
                   </button>
@@ -391,11 +370,11 @@ export default function JobsPage() {
               )}
             </>
           ) : (
-            <div className="glass rounded-[28px] p-10 text-center space-y-3">
-              <p className="font-display text-xl font-bold">
+            <div className="space-y-3 rounded-[20px] border bg-white p-10 text-center" style={{ borderColor: "var(--rule)" }}>
+              <p className="m-0 font-display text-[28px] font-extrabold">
                 {market === "saved" && saved.size === 0 ? "You haven't saved any jobs yet" : "No jobs match these filters"}
               </p>
-              <p className="text-sm max-w-md mx-auto" style={{ color: "var(--theme-text-muted)" }}>
+              <p className="mx-auto max-w-md" style={{ color: "var(--muted)" }}>
                 {market === "saved" && saved.size === 0
                   ? "Use the star on any job to keep it here."
                   : chips.length
@@ -404,16 +383,15 @@ export default function JobsPage() {
               </p>
               <div className="flex justify-center gap-3 pt-2">
                 {chips.length > 0 && (
-                  <button onClick={resetFilters} className="glass-strong px-5 py-2.5 rounded-2xl text-sm font-semibold">
+                  <button onClick={resetFilters} className="btn-line min-h-[44px]">
                     Clear filters
                   </button>
                 )}
                 <button
                   onClick={() => (market === "saved" ? setMarket("global") : setScanOpen(true))}
-                  className="px-5 py-2.5 rounded-2xl text-sm font-semibold text-white"
-                  style={{ background: "var(--theme-primary)" }}
+                  className="btn-ink min-h-[44px]"
                 >
-                  {market === "saved" ? "Browse all jobs" : "Scan boards"}
+                  {market === "saved" ? "Browse all jobs" : "Scan job boards"}
                 </button>
               </div>
             </div>
@@ -423,15 +401,15 @@ export default function JobsPage() {
 
       {/* Mobile filter sheet */}
       {sheetOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end bg-black/30 backdrop-blur-sm" onClick={() => setSheetOpen(false)}>
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-[#13263A]/40 lg:hidden" onClick={() => setSheetOpen(false)}>
           <div
-            className="glass-strong rounded-t-[28px] p-5 max-h-[85vh] overflow-y-auto"
+            className="max-h-[85vh] overflow-y-auto rounded-t-[20px] bg-white p-5"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-label="Filters"
           >
             <div className="flex items-center justify-between mb-4">
-              <span className="font-display text-lg font-bold">Filters</span>
+              <span className="font-display text-[26px] font-extrabold">Filters</span>
               <button onClick={() => setSheetOpen(false)} className="p-2 rounded-full hover:bg-black/5" aria-label="Close filters">
                 <X size={18} />
               </button>
@@ -439,8 +417,7 @@ export default function JobsPage() {
             {rail}
             <button
               onClick={() => setSheetOpen(false)}
-              className="w-full mt-6 py-3 rounded-2xl font-semibold text-white"
-              style={{ background: "var(--theme-primary)" }}
+              className="btn-ink mt-6 min-h-[48px] w-full justify-center"
             >
               Show {results.length} jobs
             </button>

@@ -159,6 +159,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 .tabular { font-variant-numeric: tabular-nums; }
 
+/* Buttons live in the components layer so utilities (lg:hidden, w-full, px-*) can still override them. */
+@layer components {
 /* Buttons: solid ink, a press you can feel */
 .btn-ink,
 .btn-line {
@@ -214,6 +216,7 @@ h1, h2, h3, h4, h5, h6 {
 @media (hover: hover) and (pointer: fine) {
   .btn-primary-glow:hover { background: #1F3A57; }
 }
+}
 
 /* Range input used by the fit filter */
 .fit-range {
@@ -222,7 +225,7 @@ h1, h2, h3, h4, h5, h6 {
   width: 100%;
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--fit-low), var(--fit-mid) 55%, var(--fit-high));
+  background: linear-gradient(90deg, var(--band-below) 0 50%, var(--band-fair) 50% 60%, var(--band-good) 60% 75%, var(--band-strong) 75%);
   outline: none;
 }
 .fit-range::-webkit-slider-thumb {
