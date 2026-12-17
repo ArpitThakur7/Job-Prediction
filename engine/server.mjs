@@ -11,6 +11,7 @@ import { fetchAllJobs } from './lib/discover.mjs';
 import { applyFilters } from './lib/filter.mjs';
 import { getRescoreStatus, rescoreBasicJobsIfBackendBack, rescoreSavedJobs, scoreJobs, writeJsonAtomic } from './lib/scoring.mjs';
 import { buildSystemPrompt, finalizeTailoredJob, tailorForJob } from './tailor.mjs';
+import { getCachedReview, readMasterResume, resumeHash, reviewJob } from './lib/review.mjs';
 import { chromium } from 'playwright';
 import * as greenhouseFiller from './lib/ats/greenhouse.mjs';
 import * as ashbyFiller from './lib/ats/ashby.mjs';
@@ -321,19 +322,47 @@ async function handleGetJobById(jobIdOrUrl, res) {
   sendJson(res, 404, { error: 'Job not found' });
 }
 
+/** A saved job by exact URL from the pipeline files, or null. */
+async function findSavedJob(decodedUrl) {
+  for (const p of [join(ROOT, 'data/pipeline.json'), join(ROOT, 'data/pipeline-india.json')]) {
+    if (!existsSync(p)) continue;
+    const pipeline = JSON.parse(await readFile(p, 'utf8'));
+    const job = (pipeline.jobs || []).find((j) => j.url === decodedUrl);
+    if (job) return job;
+  }
+  return null;
+}
+
+async function handleGetReview(res, jobUrl) {
+  const resume = readMasterResume();
+  const review = resume === null ? null : getCachedReview(decodeURIComponent(jobUrl), resumeHash(resume));
+  if (!review) return sendJson(res, 404, { code: 'NO_REVIEW', error: 'No AI review for this job yet' });
+  sendJson(res, 200, review);
+}
+
+async function handlePostReview(req, res, jobUrl) {
+  const body = await readJsonBody(req);
+  const decoded = decodeURIComponent(jobUrl);
+  const job = (await findSavedJob(decoded)) || {
+    url: decoded,
+    company: body.company || '',
+    title: body.title || '',
+    description: body.description || '',
+  };
+  try {
+    sendJson(res, 200, await reviewJob(job));
+  } catch (err) {
+    if (err.code && err.status) return sendJson(res, err.status, { code: err.code, error: err.message });
+    throw err;
+  }
+}
+
 async function handleTailor(req, res, jobUrl) {
   const body = await readJsonBody(req);
   const mode = body.mode || 'api'; // 'api' | 'manual'
   const decoded = decodeURIComponent(jobUrl);
 
-  const paths = [join(ROOT, 'data/pipeline.json'), join(ROOT, 'data/pipeline-india.json')];
-  let job = null;
-  for (const p of paths) {
-    if (!existsSync(p)) continue;
-    const pipeline = JSON.parse(await readFile(p, 'utf8'));
-    job = (pipeline.jobs || []).find((j) => j.url === decoded);
-    if (job) break;
-  }
+  let job = await findSavedJob(decoded);
   if (!job) {
     job = {
       url: decoded,
@@ -374,15 +403,7 @@ async function handlePrep(req, res, jobUrl) {
   }
 
   const decoded = decodeURIComponent(jobUrl);
-  const paths = [join(ROOT, 'data/pipeline.json'), join(ROOT, 'data/pipeline-india.json')];
-  let job = null;
-  for (const p of paths) {
-    if (!existsSync(p)) continue;
-    const pipeline = JSON.parse(await readFile(p, 'utf8'));
-    job = (pipeline.jobs || []).find((j) => j.url === decoded);
-    if (job) break;
-  }
-  if (!job) job = { url: decoded, company: 'Company', title: 'Role' };
+  const job = (await findSavedJob(decoded)) || { url: decoded, company: 'Company', title: 'Role' };
 
   // Find tailored resume
   let meta = null;
@@ -605,17 +626,19 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/api/providers/health' && req.method === 'GET') return await handleProviderHealth(res);
     if (url.pathname === '/api/jobs' && req.method === 'GET') return await handleGetJobs(url, res);
-    if (url.pathname.startsWith('/api/jobs/') && !url.pathname.endsWith('/tailor') && !url.pathname.endsWith('/prep')) {
+    // Job actions are matched before the generic job route, which would swallow them.
+    const action = url.pathname.match(/^\/api\/jobs\/(.+)\/(tailor|prep|review)$/);
+    if (action) {
+      const [, jobUrl, name] = action;
+      if (name === 'review' && req.method === 'GET') return await handleGetReview(res, jobUrl);
+      if (name === 'review' && req.method === 'POST') return await handlePostReview(req, res, jobUrl);
+      if (name === 'tailor' && req.method === 'POST') return await handleTailor(req, res, jobUrl);
+      if (name === 'prep' && req.method === 'POST') return await handlePrep(req, res, jobUrl);
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    if (url.pathname.startsWith('/api/jobs/')) {
       const id = url.pathname.replace('/api/jobs/', '');
       return await handleGetJobById(id, res);
-    }
-    if (url.pathname.startsWith('/api/jobs/') && url.pathname.endsWith('/tailor') && req.method === 'POST') {
-      const jobUrl = url.pathname.replace('/api/jobs/', '').replace('/tailor', '');
-      return await handleTailor(req, res, jobUrl);
-    }
-    if (url.pathname.startsWith('/api/jobs/') && url.pathname.endsWith('/prep') && req.method === 'POST') {
-      const jobUrl = url.pathname.replace('/api/jobs/', '').replace('/prep', '');
-      return await handlePrep(req, res, jobUrl);
     }
     if (url.pathname === '/api/profile') return await handleProfile(req, res);
     if (url.pathname === '/api/portfolio') return await handlePortfolio(req, res);
