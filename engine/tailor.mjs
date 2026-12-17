@@ -24,6 +24,10 @@ import * as claudeProvider from './lib/claude.mjs';
 import * as geminiProvider from './lib/gemini.mjs';
 import { extractJson } from './lib/extract-json.mjs';
 import { renderResumePdf, renderCoverLetterPdf, writeResumeText, closeBrowser } from './lib/resume-render.mjs';
+import { normalizeReview, resumeHash, saveReview } from './lib/review.mjs';
+
+/** An error the server turns into `{ code, error }` with this status (409 = the user must set something up). */
+const userError = (code, message, status = 409) => Object.assign(new Error(message), { code, status });
 
 export function selectProvider() {
   const forced = process.env.TAILOR_PROVIDER;
@@ -156,22 +160,22 @@ function parseArgs(argv) {
 // JSON contract the API path would, from the same source material and rules.
 export async function buildSystemPrompt(job) {
   const resumeMasterPath = join(ROOT, 'data/resume/resume.md');
-  if (!existsSync(resumeMasterPath)) {
-    throw new Error('data/resume/resume.md not found — this is the master resume tailoring reads from');
-  }
+  if (!existsSync(resumeMasterPath)) throw userError('RESUME_MISSING', 'Upload your resume first');
+  // config/portfolio.yaml is optional: without it the model gets an empty project list.
+  const portfolioPath = join(ROOT, 'config/portfolio.yaml');
   const [masterResume, portfolioRaw, promptTemplate] = await Promise.all([
     readFile(resumeMasterPath, 'utf8'),
-    readFile(join(ROOT, 'config/portfolio.yaml'), 'utf8'),
+    existsSync(portfolioPath) ? readFile(portfolioPath, 'utf8') : '',
     readFile(join(ROOT, 'modes/tailor-resume.md'), 'utf8'),
   ]);
-  const portfolio = yaml.load(portfolioRaw);
+  const portfolio = yaml.load(portfolioRaw) || {};
 
   const systemPrompt = [
     promptTemplate,
     '\n## MASTER RESUME (source of truth for identity/education/experience)\n',
     masterResume,
     '\n## PROJECT FACT BANK (source of truth for projects — select 2, prefer priority 1)\n',
-    JSON.stringify(portfolio.projects, null, 2),
+    JSON.stringify(portfolio.projects || [], null, 2),
     `\n## THIS JOB\nCompany: ${job.company}\nTitle: ${job.title}\nLocation: ${job.location || 'unstated'}\n`,
   ].join('\n');
 
@@ -200,9 +204,13 @@ export function untrustedJobText(job) {
 // for when API billing isn't available but a Claude subscription already
 // covers this conversation) — and produces the full output bundle: PDFs,
 // text copies, resume.json, meta.json. No LLM call happens in this function.
-export async function finalizeTailoredJob(job, parsed) {
+// `render` swaps the PDF renderers (tests run without a browser).
+export async function finalizeTailoredJob(job, parsed, { render = { resume: renderResumeWithPageBudget, cover: renderCoverLetterPdf } } = {}) {
   if (!parsed?.resume || !parsed?.coverLetter) {
     throw new Error('parsed output missing resume or coverLetter field');
+  }
+  if (!existsSync(join(ROOT, 'config/profile.yaml'))) {
+    throw userError('PROFILE_MISSING', 'Set up your job preferences in Settings first');
   }
   const profile = await loadProfile();
 
@@ -231,7 +239,7 @@ export async function finalizeTailoredJob(job, parsed) {
   const coverTextPath = join(dir, 'cover-letter.txt');
   const metaPath = join(dir, 'meta.json');
 
-  const { pageCount } = await renderResumeWithPageBudget(parsed.resume, resumePdfPath);
+  const { pageCount } = await render.resume(parsed.resume, resumePdfPath);
   await Promise.all([
     writeResumeText(parsed.resume, resumeTxtPath),
     // Persisted so a future template/font change (like this session's switch
@@ -239,10 +247,14 @@ export async function finalizeTailoredJob(job, parsed) {
     // for free — no new Gemini call, no burning the tight 20/day free quota.
     writeFile(resumeJsonPath, JSON.stringify(parsed.resume, null, 2)),
     writeFile(coverTextPath, parsed.coverLetter),
-    renderCoverLetterPdf(parsed.coverLetter, parsed.resume.identity, coverPdfPath),
+    render.cover(parsed.coverLetter, parsed.resume.identity, coverPdfPath),
   ]);
 
   const diff = generateResumeDiff(factBank.masterText, parsed.resume);
+
+  // The tailoring call also returns a fit review: saved to the same cache as POST /review, so no extra call.
+  const review = parsed.review ? normalizeReview(parsed.review, factBank, resumeHash(factBank.masterText)) : null;
+  if (review && job.url) await saveReview(job.url, review);
 
   const meta = {
     url: job.url,
@@ -264,6 +276,7 @@ export async function finalizeTailoredJob(job, parsed) {
       violations,
     },
     diff,
+    review,
   };
   await writeFile(metaPath, JSON.stringify(meta, null, 2));
 
@@ -286,10 +299,16 @@ export async function finalizeTailoredJob(job, parsed) {
 
 // API-based path: calls whichever provider is configured. Used by
 // batch-tailor.mjs and by `node tailor.mjs` directly when an API key is set.
-export async function tailorForJob(job) {
+export async function tailorForJob(job, { provider, render } = {}) {
   const { systemPrompt, jdText } = await buildSystemPrompt(job);
 
-  const provider = selectProvider();
+  if (!provider) {
+    try {
+      provider = selectProvider();
+    } catch {
+      throw userError('NO_AI_KEY', 'Add an Anthropic or Gemini key in Settings');
+    }
+  }
   console.log(`Tailoring for ${job.company} — ${job.title}... (${provider === claudeProvider ? 'Claude' : 'Gemini'})`);
   // generateWithRetry already retries on transport/429/503 errors; this is a
   // separate concern — the model occasionally returns a truncated or
@@ -315,7 +334,7 @@ export async function tailorForJob(job) {
     throw new Error(`Model output was unparseable after ${PARSE_ATTEMPTS} attempts: ${lastParseErr.message}`);
   }
 
-  return finalizeTailoredJob(job, parsed);
+  return finalizeTailoredJob(job, parsed, render && { render });
 }
 
 async function main() {

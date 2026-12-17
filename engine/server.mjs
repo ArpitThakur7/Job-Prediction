@@ -372,18 +372,17 @@ async function handleTailor(req, res, jobUrl) {
     };
   }
 
-  if (mode === 'manual' && !body.manualJson) {
-    const { systemPrompt, jdText } = await buildSystemPrompt(job);
-    return sendJson(res, 200, {
-      mode: 'manual',
-      status: 'prompt_ready',
-      systemPrompt,
-      jdText,
-      instructions: 'Copy this prompt into any AI chat session, then paste back the structured JSON response.',
-    });
-  }
-
   try {
+    if (mode === 'manual' && !body.manualJson) {
+      const { systemPrompt, jdText } = await buildSystemPrompt(job);
+      return sendJson(res, 200, {
+        mode: 'manual',
+        status: 'prompt_ready',
+        systemPrompt,
+        jdText,
+        instructions: 'Copy this prompt into any AI chat session, then paste back the structured JSON response.',
+      });
+    }
     let meta;
     if (mode === 'manual' && body.manualJson) {
       meta = await finalizeTailoredJob(job, body.manualJson);
@@ -392,6 +391,7 @@ async function handleTailor(req, res, jobUrl) {
     }
     sendJson(res, 200, { ok: true, meta });
   } catch (err) {
+    if (err.code && err.status) return sendJson(res, err.status, { code: err.code, error: err.message });
     sendJson(res, 500, { error: err.message });
   }
 }

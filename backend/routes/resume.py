@@ -376,6 +376,26 @@ async def score_resume(
     }
 
 
+@router.get("/resume/{resume_id}/markdown")
+@router.get("/api/resume/{resume_id}/markdown")
+async def resume_markdown(
+    resume_id: str,
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+) -> Dict[str, Any]:
+    """The parsed resume as Markdown for the engine's master resume. Owner only; guest uploads never."""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Sign in to use a resume as your master resume")
+    resumes_col = get_collection("resumes")
+    doc = resumes_col.find_one({"resume_id": resume_id}) if resumes_col is not None else None
+    if not doc:
+        raise HTTPException(status_code=404, detail="Resume not found")
+    owner = doc.get("user_id")
+    if owner in (None, "", "guest", "anonymous") or owner not in (current_user.get("id"), current_user.get("email")):
+        raise HTTPException(status_code=403, detail="This resume does not belong to you")
+    from backend.services.resume_markdown import structured_to_markdown
+    return {"markdown": structured_to_markdown(StructuredResumeSchema(**(doc.get("structured") or {})))}
+
+
 @router.post("/resume/{resume_id}/gap-analysis")
 @router.post("/api/resume/{resume_id}/gap-analysis")
 async def resume_gap_analysis(
