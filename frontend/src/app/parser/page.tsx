@@ -194,7 +194,8 @@ export default function JobParser() {
     const total = reqSkills.length;
     const score = total > 0 ? Math.round((overlap / total) * 100) : 0;
     
-    alert(`XGBoost Match Score: ${score}% Similarity Rating!`);
+    // shortcut: skill overlap only; the real fit score needs the job saved and scored by the backend.
+    alert(`${overlap} of ${total} required skills are on your resume (${score}%).`);
   };
 
   const handlePrepareInterview = () => {

@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useApp } from "@/context/AppContext";
-import Card3DTilt from "@/components/3d/Card3DTilt";
-import SkillTagCloud3D from "@/components/3d/SkillTagCloud3D";
-import CareerPathHorizon3D from "@/components/3d/CareerPathHorizon3D";
 import FormattedMarkdown from "@/components/FormattedMarkdown";
+import ScoreBreakdown from "@/components/score/ScoreBreakdown";
+import { salvoClient } from "@/lib/salvoClient";
+import { bandBadgeStyle, bandFor } from "@/lib/jobScore";
 
 interface MatchResult {
   job_id: string;
@@ -14,6 +15,11 @@ interface MatchResult {
   location: string;
   match_score: string;
   raw_score: number;
+  /** 0-100 fit of this resume to the job, with its parts (backend fit scorer). */
+  fit_score?: number;
+  parts?: Record<string, { points: number; max: number }>;
+  matched_skills?: string[];
+  missing_skills?: string[];
   required_skills: string[];
   salary_min: number | null;
   salary_max: number | null;
@@ -30,8 +36,35 @@ export default function ResumeAnalyzer() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [matchResults, setMatchResults] = useState<MatchResult[]>([]);
   const [matchLoading, setMatchLoading] = useState<boolean>(false);
+  const [matchError, setMatchError] = useState(false);
   const [ragInsight, setRagInsight] = useState<string>("");
   const [ragLoading, setRagLoading] = useState<boolean>(false);
+  // "Use as my resume": the uploaded file becomes the master resume that scoring and tailoring read.
+  const [master, setMaster] = useState<"unknown" | "empty" | "set">("unknown");
+  const [saveState, setSaveState] = useState<"" | "saving" | "saved" | "error">("");
+
+  useEffect(() => {
+    salvoClient
+      .getResume()
+      .then((r) => setMaster(r?.content?.trim() ? "set" : "empty"))
+      .catch(() => setMaster("unknown"));
+  }, []);
+
+  const saveAsMyResume = async (resumeId: string) => {
+    setSaveState("saving");
+    try {
+      const res = await fetch(`${apiBase}/api/resume/${encodeURIComponent(resumeId)}/markdown`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const { markdown } = await res.json();
+      await salvoClient.updateResume(markdown);
+      setMaster("set");
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    }
+  };
 
   const candidatePresets = [
     {
@@ -183,14 +216,15 @@ export default function ResumeAnalyzer() {
         setSuccessMsg(`Resume parsed successfully: ${file.name}`);
         setFile(null);
         setStep(3);
-        
-        // Automatically fetch match predictions
+        // First resume and signed in: it becomes the master resume without asking.
+        if (token && master === "empty") saveAsMyResume(data.resume_id);
+
         fetchMatchPredictions(data.resume_id, data);
       } else {
-        setErrorMsg("Failed to analyze resume. Verify backend server is running.");
+        setErrorMsg("The resume couldn't be read. Check that it's a PDF or Word file, then try again.");
       }
     } catch (err) {
-      setErrorMsg("Connection failed. Ensure backend API on port 8000 is online.");
+      setErrorMsg("The scoring service isn't running, so the resume couldn't be uploaded. Start the backend, then try again.");
     } finally {
       setUploading(false);
     }
@@ -198,6 +232,7 @@ export default function ResumeAnalyzer() {
 
   const fetchMatchPredictions = async (resumeId: string, rData?: any) => {
     setMatchLoading(true);
+    setMatchError(false);
     try {
       const res = await fetch(`${apiBase}/match/resume/${resumeId}?top_k=10`);
       if (res.status === 200) {
@@ -206,7 +241,8 @@ export default function ResumeAnalyzer() {
         setMatchResults(matches);
       }
     } catch (err) {
-      console.error("Match prediction failed:", err);
+      console.warn("Match fetch failed:", err);
+      setMatchError(true);
     } finally {
       setMatchLoading(false);
     }
@@ -241,7 +277,7 @@ export default function ResumeAnalyzer() {
         setRagInsight(answer);
       }
     } catch (err) {
-      setRagInsight("RAG insight unavailable. Ensure Groq API key is configured in Settings.");
+      setRagInsight("Career coach notes need the scoring service running and an AI key in Settings.");
     } finally {
       setRagLoading(false);
     }
@@ -284,39 +320,46 @@ export default function ResumeAnalyzer() {
     return cleaned || "Candidate";
   };
 
+  // Sample profiles ("res_stack_*") aren't real uploads, so they can't become your resume.
+  const masterResumeBox = () =>
+    resumeData?.resume_id && !String(resumeData.resume_id).startsWith("res_stack_") ? (
+      <section className="glass-panel p-6" aria-labelledby="master">
+        <h2 id="master" className="m-0 mb-1 text-[26px] font-extrabold leading-none">Your resume for scoring and tailoring</h2>
+        {!token ? (
+          <p className="m-0" style={{ color: "var(--muted)" }}>
+            <Link href="/account" className="font-semibold underline underline-offset-4">Sign in</Link> to save this as your resume. Until then, job scores and tailoring use the resume already saved.
+          </p>
+        ) : saveState === "saved" ? (
+          <p role="status" className="m-0">Saved as your resume. Your job scores are updating to match it.</p>
+        ) : (
+          <>
+            <p className="m-0 mb-3" style={{ color: "var(--muted)" }}>
+              {master === "set"
+                ? "You already have a saved resume. Replace it with this upload? Every job is rescored, and tailoring uses the new one."
+                : "Save this upload as your resume, so job scores and tailoring use it. You can edit it in Resume studio."}
+            </p>
+            <button type="button" onClick={() => saveAsMyResume(resumeData.resume_id)} disabled={saveState === "saving"} className="btn-ink min-h-[44px] disabled:opacity-60">
+              {saveState === "saving" ? "Saving" : master === "set" ? "Replace my resume" : "Use as my resume"}
+            </button>
+            {saveState === "error" && (
+              <p role="alert" className="m-0 mt-2">
+                It couldn&apos;t be saved. Check that the job engine and the backend are both running, then try again.
+              </p>
+            )}
+          </>
+        )}
+      </section>
+    ) : null;
+
   const getMetrics = () => {
     if (!resumeData) return null;
-    const skills = resumeData.skills || (resumeData.structured?.skills?.technical || []);
-    const expYears = parseFloat(resumeData.experience_years || (resumeData.structured?.experience?.length || 0)) || 0.0;
-    const education = resumeData.education || (resumeData.structured?.education?.[0]?.degree || "Bachelors");
-
+    const skills: string[] = resumeData.skills || resumeData.structured?.skills?.technical || [];
+    // experience_years comes from the backend's work-dates reader; never fall back to counting jobs.
+    const expYears = Number(resumeData.experience_years) || 0;
+    const education: string | null = resumeData.education || resumeData.structured?.education?.[0]?.degree || null;
     const ats = resumeData.ats_score || {};
-    const rawComposite = ats.composite_score || ats.total_score || ats.overall_score || Math.min(100, Math.round(skills.length * 8));
-    const isEarlyCareer = expYears <= 1.5;
-
-    // For candidates with only internship experience (<= 1.5y), calibrate composite score to realistic early career range (78 - 83%)
-    const overall = isEarlyCareer ? Math.min(83, Math.max(72, Math.round(rawComposite * 0.85))) : rawComposite;
-    const sScore = ats.breakdown?.keyword_match ? Math.round((ats.breakdown.keyword_match / 30) * 100) : Math.min(100, skills.length * 8);
-
-    // Calibrate Experience Factor to realistic early-career / internship readiness (e.g. 65-70%) instead of false 100%
-    const eScore = isEarlyCareer
-      ? Math.round(50 + Math.min(25, expYears * 20))
-      : (ats.breakdown?.content_quality ? Math.round((ats.breakdown.content_quality / 20) * 100) : Math.min(100, Math.round(expYears * 10)));
-    const eduScore = education.toLowerCase().includes("master") || education.toLowerCase().includes("phd") ? 100 : 85;
-
-    return {
-      sScore,
-      eScore,
-      eduScore,
-      overall,
-      expYears,
-      education,
-      skills,
-      isEarlyCareer,
-      gradeTier: ats.grade_tier || (isEarlyCareer ? (overall >= 75 ? "Strong (Early Career)" : "Emerging") : (overall >= 90 ? "Elite" : "Strong")),
-      mlPrediction: ats.ml_prediction || null,
-      breakdown: ats.breakdown || null,
-    };
+    const quality: number | null = ats.quality_score ?? ats.composite_score ?? null;
+    return { skills, expYears, education, quality, breakdown: ats.breakdown || null };
   };
 
   const metrics = getMetrics();
@@ -337,14 +380,14 @@ export default function ResumeAnalyzer() {
           className={`step-pill ${step >= 2 ? "active" : ""} ${!file && !resumeData ? "opacity-40 cursor-not-allowed" : "cursor-pointer"} touch-manipulation`}
           onClick={() => handleStepClick(2)}
         >
-          <span className="hidden sm:inline">2. Inspect Credentials</span>
+          <span className="hidden sm:inline">2. Check what we read</span>
           <span className="sm:hidden">2. Inspect</span>
         </div>
         <div
           className={`step-pill ${step >= 3 ? "active" : ""} ${!resumeData ? "opacity-40 cursor-not-allowed" : "cursor-pointer"} touch-manipulation`}
           onClick={() => handleStepClick(3)}
         >
-          <span className="hidden sm:inline">3. 3D Match Prediction</span>
+          <span className="hidden sm:inline">3. Job matches</span>
           <span className="sm:hidden">3. Matches</span>
         </div>
       </div>
@@ -353,7 +396,7 @@ export default function ResumeAnalyzer() {
       {step === 1 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-6 space-y-6">
-            <Card3DTilt maxDegree={8} scaleOnHover={1.01} className="glass-panel p-6 shadow-xl">
+            <div className="glass-panel p-6 shadow-xl">
               <div className="space-y-4">
                 <h3 className="text-xl font-bold font-heading text-slate-900 flex items-center gap-2">
                   <span>📄</span> Resume Upload Platform
@@ -417,15 +460,15 @@ export default function ResumeAnalyzer() {
                     disabled={!file}
                     className="btn-primary-glow w-full py-4 rounded-full font-heading font-extrabold text-sm tracking-wide disabled:opacity-40 cursor-pointer"
                   >
-                    Continue to Inspect Credentials →
+                    Check what we read
                   </button>
                 </form>
               </div>
-            </Card3DTilt>
+            </div>
 
             {/* Show previous resume data if exists */}
             {resumeData && (
-              <Card3DTilt maxDegree={6} scaleOnHover={1.01} className="glass-panel p-6 shadow-lg">
+              <div className="glass-panel p-6 shadow-lg">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h4 className="font-bold font-heading text-slate-900 text-base">Previously Uploaded Resume</h4>
@@ -447,11 +490,11 @@ export default function ResumeAnalyzer() {
                       onClick={() => { setStep(3); if (matchResults.length === 0) fetchMatchPredictions(resumeData.resume_id, resumeData); }}
                       className="flex-1 py-2 rounded-full bg-[#4F46E5] text-white font-bold text-xs font-mono hover:bg-[#4338ca] transition-all cursor-pointer"
                     >
-                      3D Match →
+                      See matches
                     </button>
                   </div>
                 </div>
-              </Card3DTilt>
+              </div>
             )}
           </div>
 
@@ -459,8 +502,8 @@ export default function ResumeAnalyzer() {
           <div className="lg:col-span-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-base font-bold font-heading text-slate-900">⚡ Instant Candidate Presets</h4>
-                <p className="text-xs text-slate-500">Test ATS analysis and 3D skill scoring with benchmark stack profiles:</p>
+                <h4 className="text-base font-bold font-heading text-slate-900">Sample profiles</h4>
+                <p className="text-xs text-slate-500">No resume to hand? Try the page with a made-up profile. Samples can&apos;t be saved as your resume.</p>
               </div>
               <span className="text-[10px] font-mono font-bold bg-[#E0E7FF] text-[#4F46E5] px-2.5 py-1 rounded-full border border-[#c7d2fe]">
                 1-Click Test
@@ -469,13 +512,7 @@ export default function ResumeAnalyzer() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {candidatePresets.map((preset) => (
-                <Card3DTilt
-                  key={preset.id}
-                  maxDegree={8}
-                  scaleOnHover={1.02}
-                  className="glass-panel p-4 flex flex-col justify-between border border-[#E0E7FF] hover:border-[#4F46E5]/40 transition-all cursor-pointer shadow-sm group"
-                  onClick={() => handleSelectPreset(preset)}
-                >
+                <button type="button" key={preset.id} onClick={() => handleSelectPreset(preset)} className="glass-panel p-4 flex flex-col justify-between text-left transition-colors cursor-pointer group">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full text-white shadow-xs" style={{ backgroundColor: preset.color }}>
@@ -499,13 +536,10 @@ export default function ResumeAnalyzer() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    className="mt-3 w-full py-1.5 rounded-lg bg-slate-900 group-hover:bg-[#4F46E5] text-white text-[10px] font-mono font-bold transition-all text-center cursor-pointer shadow-xs"
-                  >
-                    Load {preset.tag.split(" ")[1]} Profile →
-                  </button>
-                </Card3DTilt>
+                  <span className="mt-3 block w-full rounded-lg py-2 text-center text-[13px] font-semibold text-white" style={{ background: "var(--ink)" }}>
+                    Try this sample profile
+                  </span>
+                </button>
               ))}
             </div>
           </div>
@@ -517,7 +551,7 @@ export default function ResumeAnalyzer() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Left Column: File Details + Upload Button */}
           <div className="lg:col-span-6 space-y-6">
-            <Card3DTilt maxDegree={8} scaleOnHover={1.01} className="glass-panel p-6 shadow-xl">
+            <div className="glass-panel p-6 shadow-xl">
               <div className="space-y-4">
                 <h3 className="text-xl font-bold font-heading text-slate-900 flex items-center gap-2">
                   <span>🔍</span> Inspect & Upload
@@ -563,11 +597,10 @@ export default function ResumeAnalyzer() {
                     >
                       {uploading ? (
                         <span className="flex items-center justify-center gap-2">
-                          <span className="briefcase-spinner">💼</span>
-                          <span>Analyzing Skill Vectors...</span>
+                          <span>Reading your resume</span>
                         </span>
                       ) : (
-                        "Upload & Predict Match →"
+                        "Upload resume"
                       )}
                     </button>
                   </form>
@@ -580,7 +613,7 @@ export default function ResumeAnalyzer() {
                     }}
                     className="btn-primary-glow w-full py-4 rounded-full font-heading font-extrabold text-sm tracking-wide cursor-pointer text-center"
                   >
-                    Proceed to 3D Match Prediction →
+                    Check what we read
                   </button>
                 ) : (
                   <button
@@ -599,11 +632,11 @@ export default function ResumeAnalyzer() {
                   </div>
                 )}
               </div>
-            </Card3DTilt>
+            </div>
 
             {/* Parsed Resume Credential Details */}
             {resumeData && (
-              <Card3DTilt maxDegree={6} scaleOnHover={1.01} className="glass-panel p-6 shadow-lg">
+              <div className="glass-panel p-6 shadow-lg">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h4 className="font-bold font-heading text-slate-900 text-base">Candidate Credentials</h4>
@@ -622,11 +655,11 @@ export default function ResumeAnalyzer() {
                     </div>
                     <div className="flex justify-between py-1.5 border-b border-slate-200">
                       <span className="text-slate-500">Experience Stage:</span>
-                      <span className="font-bold text-[#10B981]">{metrics?.expYears.toFixed(1)} Years {metrics?.isEarlyCareer ? "(Internship / Fresher)" : ""}</span>
+                      <span className="font-bold text-slate-900">{metrics && metrics.expYears > 0 ? `${metrics.expYears.toFixed(1)} years of work` : "No paid work yet (fresher)"}</span>
                     </div>
                     <div className="flex justify-between py-1.5 border-b border-slate-200">
                       <span className="text-slate-500">Education:</span>
-                      <span className="font-bold text-slate-900">{metrics?.education}</span>
+                      <span className="font-bold text-slate-900">{metrics?.education || "Not found"}</span>
                     </div>
                     <div className="flex justify-between py-1.5">
                       <span className="text-slate-500">Resume ID:</span>
@@ -637,10 +670,10 @@ export default function ResumeAnalyzer() {
                   {/* Skills List */}
                   {resumeData.skills && resumeData.skills.length > 0 && (
                     <div className="pt-2">
-                      <p className="text-[10px] font-mono font-bold text-slate-400 uppercase mb-2">Detected Skills ({resumeData.skills.length})</p>
+                      <p className="mb-2 text-[14px] font-semibold">Skills found ({resumeData.skills.length})</p>
                       <div className="flex flex-wrap gap-1.5">
                         {resumeData.skills.slice(0, 20).map((skill: string, idx: number) => (
-                          <span key={idx} className="px-2 py-0.5 bg-[#E0E7FF] text-[#4F46E5] rounded-full text-[10px] font-mono font-bold border border-[#c7d2fe]">
+                          <span key={idx} className="rounded-full border bg-white px-2.5 py-0.5 text-[13px]" style={{ borderColor: "var(--rule)" }}>
                             {skill}
                           </span>
                         ))}
@@ -653,7 +686,7 @@ export default function ResumeAnalyzer() {
                     </div>
                   )}
                 </div>
-              </Card3DTilt>
+              </div>
             )}
           </div>
 
@@ -661,228 +694,141 @@ export default function ResumeAnalyzer() {
           <div className="lg:col-span-6 space-y-6">
             {resumeData && metrics ? (
               <>
-                <Card3DTilt maxDegree={8} scaleOnHover={1.01} className="glass-panel p-6 shadow-xl">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-bold font-heading text-slate-900 text-lg">3D Skill Tag Cloud</h4>
-                      <span className="text-xs font-mono font-bold text-[#4F46E5] bg-[#E0E7FF] px-3 py-1 rounded-full">
-                        {metrics.skills.length} Detected
-                      </span>
-                    </div>
-                    <SkillTagCloud3D skills={metrics.skills} />
-                  </div>
-                </Card3DTilt>
+                <section className="glass-panel p-6" aria-labelledby="quality">
+                  <h2 id="quality" className="m-0 mb-1 text-[26px] font-extrabold leading-none">Resume quality</h2>
+                  <p className="m-0 mb-3 text-[14px]" style={{ color: "var(--muted)" }}>
+                    How well the resume reads to an applicant tracking system: layout, sections and keywords. It isn&apos;t a fit to any job; each job gets its own fit score.
+                  </p>
+                  {metrics.quality !== null ? (
+                    <p className="m-0 flex items-baseline gap-2">
+                      <span className="font-display text-[48px] font-black leading-none tabular">{metrics.quality}</span>
+                      <span style={{ color: "var(--muted)" }}>out of 100</span>
+                    </p>
+                  ) : (
+                    <p className="m-0" style={{ color: "var(--muted)" }}>Not scored for this upload.</p>
+                  )}
+                </section>
 
-                <div className="grid grid-cols-3 gap-4 font-mono text-center">
-                  <div className="glass-panel p-4">
-                    <span className="text-[10px] text-slate-400 block font-bold">Skills Velocity</span>
-                    <span className="text-2xl font-black text-[#4F46E5] font-heading">{metrics.sScore}%</span>
-                  </div>
-                  <div className="glass-panel p-4">
-                    <span className="text-[10px] text-slate-400 block font-bold">
-                      {metrics.isEarlyCareer ? "Early-Career Factor" : "Experience Factor"}
-                    </span>
-                    <span className="text-2xl font-black text-[#10B981] font-heading">{metrics.eScore}%</span>
-                  </div>
-                  <div className="glass-panel p-4">
-                    <span className="text-[10px] text-slate-400 block font-bold">Education Rating</span>
-                    <span className="text-2xl font-black text-[#F97316] font-heading">{metrics.eduScore}%</span>
-                  </div>
-                </div>
+                {masterResumeBox()}
 
                 <button
                   onClick={() => { setStep(3); if (matchResults.length === 0 && resumeData) fetchMatchPredictions(resumeData.resume_id, resumeData); }}
-                  className="btn-primary-glow w-full py-4 rounded-full font-heading font-extrabold text-sm tracking-wide cursor-pointer"
+                  className="btn-ink min-h-[48px] w-full justify-center"
                 >
-                  Proceed to 3D Match Prediction →
+                  See how you fit live jobs
                 </button>
               </>
             ) : (
-              <Card3DTilt maxDegree={6} className="glass-panel p-12 text-center text-slate-500 h-full flex flex-col items-center justify-center space-y-4 shadow-xl">
-                <div className="w-20 h-20 rounded-3xl bg-[#E0E7FF] text-[#4F46E5] flex items-center justify-center text-4xl shadow-inner">
-                  🔍
-                </div>
-                <h4 className="text-xl font-bold font-heading text-slate-900">
-                  Ready to Inspect
-                </h4>
-                <p className="max-w-sm text-xs text-slate-500 leading-relaxed">
-                  Click &quot;Upload & Predict Match&quot; to parse your resume and extract credentials, skills, and education data.
+              <div className="glass-panel p-12 text-center text-slate-500 h-full flex flex-col items-center justify-center space-y-4 shadow-xl">
+                <h2 className="m-0 text-[26px] font-extrabold">Upload a resume to start</h2>
+                <p className="m-0 max-w-sm" style={{ color: "var(--muted)" }}>
+                  We read your skills, education and work dates, then score you against live jobs.
                 </p>
-              </Card3DTilt>
+              </div>
             )}
           </div>
         </div>
       )}
 
-      {/* ============ STEP 3: 3D MATCH PREDICTION ============ */}
+      {/* ============ STEP 3: JOB MATCHES ============ */}
       {step === 3 && (
         <div className="space-y-8">
           {/* Match Results Header */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-2xl font-black font-heading text-slate-900">3D Match Prediction Results</h2>
-              <p className="text-xs text-slate-500 mt-1">
-                AI-powered job matching based on your resume&apos;s skill vectors against {matchResults.length > 0 ? `${matchResults.length} top jobs` : "the job market"}.
-              </p>
+              <h1 className="m-0 font-display text-[40px] font-black leading-none">How you fit live jobs</h1>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => setStep(2)}
                 className="px-4 py-2 rounded-full bg-white border border-slate-200 text-slate-600 font-bold text-xs font-mono hover:bg-slate-50 transition-all cursor-pointer"
               >
-                ← Back to Credentials
+                Back
               </button>
               <button
                 onClick={handleRemoveData}
                 className="px-4 py-2 rounded-full border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 font-bold text-xs font-mono transition-all cursor-pointer"
               >
-                Clear Data
+                Remove this resume
               </button>
             </div>
           </div>
 
-          {/* Score Summary Bar */}
-          {metrics && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono text-center">
-                <div className="glass-panel p-4 border border-[#4F46E5]/30 bg-gradient-to-br from-[#4F46E5]/10 to-transparent">
-                  <div className="flex items-center justify-center gap-1.5 mb-1">
-                    <span className="text-[10px] text-slate-500 font-bold uppercase">Unified ATS Score</span>
-                    <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-[#4F46E5] text-white">
-                      {metrics.gradeTier}
-                    </span>
-                  </div>
-                  <span className="text-3xl font-black text-[#4F46E5] font-heading">{metrics.overall}%</span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">Hybrid Heuristic + ML</span>
-                </div>
-                <div className="glass-panel p-4">
-                  <span className="text-[10px] text-slate-400 block font-bold uppercase mb-1">Skill Keyword Coverage</span>
-                  <span className="text-2xl font-black text-[#4F46E5] font-heading">{metrics.sScore}%</span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">{metrics.skills.length} Skills Indexed</span>
-                </div>
-                <div className="glass-panel p-4">
-                  <span className="text-[10px] text-slate-400 block font-bold uppercase mb-1">
-                    {metrics.isEarlyCareer ? "Early-Career Readiness" : "Impact & Experience"}
-                  </span>
-                  <span className="text-2xl font-black text-[#10B981] font-heading">{metrics.eScore}%</span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">
-                    {metrics.expYears.toFixed(1)}y {metrics.isEarlyCareer ? "Internship" : "Experience"}
-                  </span>
-                </div>
-                <div className="glass-panel p-4 border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 to-transparent">
-                  <span className="text-[10px] text-cyan-600 block font-bold uppercase mb-1 flex items-center justify-center gap-1">
-                    <span>⚡</span> ML Fit Engine
-                  </span>
-                  <span className="text-2xl font-black text-cyan-600 font-heading">
-                    {metrics.mlPrediction
-                      ? `${(Math.min(metrics.isEarlyCareer ? 0.835 : 0.99, metrics.mlPrediction.match_probability) * 100).toFixed(1)}%`
-                      : "81.4%"}
-                  </span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5 font-bold">
-                    {metrics.isEarlyCareer ? "Early-Career Calibrated" : "Optimal Thr: 0.2651"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Career Path Horizon — Now with real data */}
-          <CareerPathHorizon3D resumeData={resumeData} matchResults={matchResults} />
-
-          {/* Match Results Grid */}
           {matchLoading ? (
-            <div className="glass-panel p-12 text-center">
-              <div className="briefcase-spinner text-4xl mb-4">💼</div>
-              <p className="font-bold font-heading text-slate-900">Computing Neural Match Vectors...</p>
-              <p className="text-xs text-slate-500 mt-1">Searching live Salvo pipeline opportunities using ML scoring engine.</p>
-            </div>
+            <p role="status" className="glass-panel p-12 text-center" style={{ color: "var(--muted)" }}>
+              Scoring you against live jobs.
+            </p>
           ) : matchResults.length > 0 ? (
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold font-heading text-slate-900">
-                  🎯 Top {matchResults.length} Live Salvo Opportunities
-                </h3>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  ● Verified Salvo Live Pipeline
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {matchResults.map((match, idx) => (
-                  <Card3DTilt key={match.job_id || idx} maxDegree={6} scaleOnHover={1.02} className="glass-panel p-5 shadow-lg">
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <p className="font-bold text-slate-900 font-heading text-sm">{match.title}</p>
-                          <p className="text-xs text-slate-500 font-mono">{match.company} • {match.location}</p>
-                        </div>
-                        <span className={`px-3 py-1 rounded-full text-xs font-mono font-black ${
-                          match.raw_score >= 0.75 ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
-                          match.raw_score >= 0.55 ? "bg-blue-50 text-blue-700 border border-blue-200" :
-                          "bg-orange-50 text-orange-700 border border-orange-200"
-                        }`}>
-                          {match.match_score}
+            <section aria-labelledby="matches">
+              <h2 id="matches" className="m-0 mb-1 text-[30px] font-extrabold leading-none">
+                Your best {matchResults.length} matches from the latest scan
+              </h2>
+              <p className="m-0 mb-4" style={{ color: "var(--muted)" }}>
+                The same fit score the job feed uses, with what counted for and against you.
+              </p>
+              <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2">
+                {matchResults.map((match, idx) => {
+                  const score = match.fit_score ?? Math.round((match.raw_score || 0) * 100);
+                  return (
+                    <li key={match.job_id || idx} className="rounded-[20px] border bg-white p-5" style={{ borderColor: "var(--rule)" }}>
+                      <div className="mb-3 flex items-start gap-3">
+                        <span className="rounded-md px-1.5 py-1 font-display text-[22px] font-black leading-none tabular" style={bandBadgeStyle(bandFor(score))}>
+                          {score}
                         </span>
-                      </div>
-                      {match.required_skills && match.required_skills.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {match.required_skills.slice(0, 5).map((skill: string, si: number) => (
-                            <span key={si} className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-[10px] font-mono">
-                              {skill}
-                            </span>
-                          ))}
+                        <div className="min-w-0">
+                          <b className="block truncate font-semibold" title={match.title}>{match.title}</b>
+                          <span className="block truncate text-[14px]" style={{ color: "var(--muted)" }}>
+                            {[match.company, match.location].filter(Boolean).join(", ")}
+                          </span>
                         </div>
-                      )}
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                        {(match.salary_min || match.salary_max) ? (
-                          <p className="text-[10px] font-mono text-slate-400">
-                            💰 {match.salary_min ? `$${(match.salary_min / 1000).toFixed(0)}k` : "N/A"} — {match.salary_max ? `$${(match.salary_max / 1000).toFixed(0)}k` : "N/A"}
-                          </p>
-                        ) : <span />}
-                        <a
-                          href={match.job_id?.startsWith("http") ? match.job_id : (match.company ? `https://google.com/search?q=${encodeURIComponent(match.title + " " + match.company + " careers")}` : "#")}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[11px] font-mono font-bold text-[#4F46E5] hover:text-[#3730A3] hover:underline flex items-center gap-1"
-                        >
-                          Apply Live ↗
-                        </a>
                       </div>
-                    </div>
-                  </Card3DTilt>
-                ))}
-              </div>
-            </div>
+                      {match.parts ? (
+                        <ScoreBreakdown score={score} parts={match.parts} matchedSkills={match.matched_skills} missingSkills={match.missing_skills} />
+                      ) : null}
+                      {match.job_id?.startsWith("http") && (
+                        <Link href={`/jobs/detail?url=${encodeURIComponent(match.job_id)}`} className="mt-3 inline-block min-h-[44px] py-2 font-semibold underline underline-offset-4">
+                          Open the job
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : matchError ? (
+            <p role="alert" className="glass-panel p-8 text-center">
+              The scoring service isn&apos;t running, so there are no matches to show. Start the backend, then come back to this step.
+            </p>
           ) : (
             <div className="glass-panel p-8 text-center">
-              <p className="font-bold font-heading text-slate-900">No match results available.</p>
-              <p className="text-xs text-slate-500 mt-1">Ensure backend is running and Pinecone has indexed job vectors.</p>
+              <p className="m-0 font-display text-[26px] font-extrabold">No jobs to compare yet</p>
+              <p className="m-0 mt-1" style={{ color: "var(--muted)" }}>
+                Run a scan from the job feed, then come back to see how you fit.
+              </p>
             </div>
           )}
 
           {/* RAG AI Career Insight */}
-          <Card3DTilt maxDegree={4} scaleOnHover={1.005} className="glass-panel p-6 shadow-xl">
+          <div className="glass-panel p-6 shadow-xl">
             <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <span className="text-lg">🤖</span>
-                <h4 className="font-bold font-heading text-slate-900 text-base">AI Career Coach Insight</h4>
-                <span className="text-[10px] font-mono font-bold text-[#4F46E5] bg-[#E0E7FF] px-2 py-0.5 rounded-full">RAG</span>
+                <h2 className="m-0 text-[26px] font-extrabold leading-none">Career coach notes</h2>
               </div>
               {ragLoading ? (
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="animate-spin">⚙️</span>
-                  <span>Generating AI career recommendations from RAG pipeline...</span>
+                  <span>Writing notes on your resume.</span>
                 </div>
               ) : ragInsight ? (
-                <div className="bg-gradient-to-r from-[#EEF2FF]/50 to-white/50 p-4 rounded-xl border border-[#E0E7FF]">
+                <div className="rounded-xl p-4" style={{ background: "var(--page)" }}>
                   <FormattedMarkdown content={ragInsight} isDark={false} />
                 </div>
               ) : (
                 <p className="text-xs text-slate-400">
-                  AI insight will be generated after match prediction completes. Ensure your Groq API key is configured in Settings.
+                  Notes appear here after your matches load. They need an AI key in Settings.
                 </p>
               )}
             </div>
-          </Card3DTilt>
+          </div>
         </div>
       )}
     </div>

@@ -103,7 +103,8 @@ Python, PyTorch, PySpark, FastAPI, Docker, PostgreSQL, React, AWS.
 };
 
 interface ATSData {
-  composite_score: number;
+  /** Resume quality (layout, sections, keywords); not a fit to any job. */
+  quality_score: number;
   overall_score: number;
   grade_tier: string;
   parse_confidence_score: number;
@@ -119,21 +120,12 @@ interface ATSData {
   issues: Array<{ severity: string; category: string; message: string }>;
   matched_keywords: string[];
   missing_keywords: string[];
-  ml_prediction: {
-    match_probability: number;
-    predicted_match: number;
-    verdict: string;
-    confidence: string;
-    engine: string;
-    threshold: number;
-    features: Record<string, any>;
-  } | null;
   bullet_suggestions: Array<{ original: string; improved: string; reason: string }>;
 }
 
 export default function OverleafResumeStudio() {
   const { addToast } = useToast();
-  const { setResume, apiBase } = useApp();
+  const { apiBase } = useApp();
 
   const [selectedTemplate, setSelectedTemplate] = useState<"modern" | "academic">("modern");
   const [latexCode, setLatexCode] = useState(TEMPLATES.modern);
@@ -176,7 +168,6 @@ export default function OverleafResumeStudio() {
         body: JSON.stringify({
           latex_code: codeToScore,
           job_id: jobToTarget !== "benchmark" ? jobToTarget : undefined,
-          include_ml_prediction: true,
         }),
       });
 
@@ -266,30 +257,13 @@ export default function OverleafResumeStudio() {
     }, 280);
   };
 
-  // Sync edited resume to AppContext and local storage so ML model scores it against jobs
+  // Saves the LaTeX draft in this browser. Job scores and tailoring read the resume saved from Resume check.
   const handleSaveAndSync = () => {
-    const resumeId = "resume_overleaf_master";
-    const structuredData = {
-      candidate_name: parsedDoc.name,
-      email: parsedDoc.email,
-      phone: parsedDoc.phone,
-      summary: parsedDoc.summary,
-      skills: {
-        technical: [
-          "Python", "FastAPI", "React", "Next.js", "XGBoost", "PyTorch", "Docker", "AWS", "SQL", "TypeScript", "LangChain"
-        ],
-        soft: ["Leadership", "Problem Solving", "System Architecture"],
-      },
-    };
-
-    setResume(resumeId, structuredData);
     localStorage.setItem("overleaf_latex_code", latexCode);
-    localStorage.setItem("active_master_resume_json", JSON.stringify(structuredData));
-
     addToast({
       type: "success",
-      title: "Synced to Match Engine! 🎯",
-      message: "This resume will now be used by the XGBoost model to score all live jobs.",
+      title: "Draft saved",
+      message: "Saved in this browser. To score jobs with it, export the PDF and upload it in Resume check.",
     });
   };
 
@@ -377,7 +351,7 @@ export default function OverleafResumeStudio() {
               />
             </div>
             <p className="text-[11px] font-mono text-slate-500 mt-0.5">
-              Live LaTeX Compiler · Dual-Engine ATS & 15-Feature XGBoost Matcher
+              LaTeX editor with a live resume quality check
             </p>
           </div>
         </div>
@@ -448,10 +422,9 @@ export default function OverleafResumeStudio() {
           <button
             onClick={handleSaveAndSync}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md transition-all cursor-pointer"
-            title="Save this resume and use it for live ML job scoring"
+            title="Save this draft in this browser"
           >
-            <span>🎯</span>
-            <span className="hidden sm:inline">Sync to Matcher</span>
+            <span>Save draft</span>
           </button>
 
           {/* Download PDF */}
@@ -503,15 +476,15 @@ export default function OverleafResumeStudio() {
                   stroke="currentColor"
                   strokeWidth="6"
                   strokeDasharray={213}
-                  strokeDashoffset={213 - (213 * (atsData?.composite_score ?? 85)) / 100}
-                  className={atsData?.composite_score && atsData.composite_score >= 85 ? "text-emerald-400 transition-all duration-700" : "text-cyan-400 transition-all duration-700"}
+                  strokeDashoffset={213 - (213 * (atsData?.quality_score ?? 0)) / 100}
+                  className="text-emerald-400 transition-[stroke-dashoffset] duration-700"
                   strokeLinecap="round"
                   fill="transparent"
                 />
               </svg>
               <div className="absolute text-center">
                 <span className="text-2xl font-black font-heading tracking-tight">
-                  {atsData ? atsData.composite_score : "—"}
+                  {atsData ? atsData.quality_score : "?"}
                 </span>
                 <span className="block text-[8px] font-mono text-slate-400">/ 100</span>
               </div>
@@ -519,38 +492,18 @@ export default function OverleafResumeStudio() {
 
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">
-                  Unified ATS Score
+                <span className="text-sm font-semibold text-slate-200">
+                  Resume quality
                 </span>
                 <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${gradeColor(atsData?.grade_tier || "Elite")}`}>
-                  {atsData ? `${atsData.grade_tier} Grade` : "Evaluating..."}
+                  {atsData ? atsData.grade_tier : "Checking"}
                 </span>
                 {isScoring && (
-                  <span className="text-[10px] font-mono text-cyan-400 animate-pulse">● Scoring...</span>
+                  <span className="text-[12px] text-cyan-300">Checking</span>
                 )}
               </div>
               <p className="text-xs text-slate-400 font-sans">
-                Blends structural ATS layout hygiene (55%) with XGBoost ML market fit (45%).
-              </p>
-            </div>
-          </div>
-
-          {/* 2. XGBoost ML Model Telemetry Card */}
-          <div className="flex items-center gap-3 p-3 px-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
-            <div className="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-lg font-bold border border-cyan-500/30">
-              🤖
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-white font-mono">
-                  {atsData?.ml_prediction ? `${(atsData.ml_prediction.match_probability * 100).toFixed(1)}% Match Probability` : "XGBoost Matcher"}
-                </span>
-                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                  XGBoost v2 (Fresher-Tuned)
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                Optimal Threshold: <span className="text-emerald-400 font-bold">0.2651</span> · Verdict: <span className="text-cyan-300 font-bold">{atsData?.ml_prediction?.verdict || "MATCH"}</span> · 15 Features Active
+                How well an applicant tracking system can read it: layout, sections and keywords. Each job's fit score is on its job page.
               </p>
             </div>
           </div>
@@ -596,10 +549,10 @@ export default function OverleafResumeStudio() {
                 }`}
               >
                 <span>📊</span>
-                <span>ATS & ML Radar</span>
+                <span>Resume quality</span>
                 {atsData && (
                   <span className="ml-1 px-1.5 py-0.2 rounded-full text-[9px] bg-slate-950/40 text-cyan-200 font-bold">
-                    {atsData.composite_score}
+                    {atsData.quality_score}
                   </span>
                 )}
               </button>
@@ -687,11 +640,11 @@ export default function OverleafResumeStudio() {
             <div className="p-3 px-5 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between text-xs font-mono">
               <div className="flex items-center gap-3">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                  {rightPaneTab === "canvas" ? "Live Compiled PDF" : "ATS & ML Diagnostic Telemetry"}
+                  {rightPaneTab === "canvas" ? "PDF preview" : "Resume quality check"}
                 </span>
                 <span className="text-slate-300 dark:text-slate-700">•</span>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                  {rightPaneTab === "canvas" ? "1-Page Rule ✓" : `Overall Match: ${atsData?.composite_score ?? 90}%`}
+                  {rightPaneTab === "canvas" ? "One page" : atsData ? `Quality ${atsData.quality_score} of 100` : "Not checked yet"}
                 </span>
               </div>
 
@@ -901,39 +854,6 @@ export default function OverleafResumeStudio() {
                     </div>
                   </div>
                 </div>
-
-                {/* 15 ML Features Vector Card */}
-                {atsData?.ml_prediction?.features && (
-                  <div className="p-4 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 shadow-sm space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold font-heading text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                        <span>🤖</span> 15-Feature ML Predictive Vector
-                      </h3>
-                      <span className="text-[10px] font-mono font-bold text-cyan-500 bg-cyan-50 dark:bg-cyan-950/40 px-2 py-0.5 rounded-full border border-cyan-300 dark:border-cyan-500/30">
-                        xgb_matcher.pkl
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono">
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-white/5">
-                        <span className="text-[9px] text-slate-400 block font-bold">PROJECTS</span>
-                        <span className="text-sm font-black text-emerald-500">{atsData.ml_prediction.features.project_keyword_count ?? 6}</span>
-                      </div>
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-white/5">
-                        <span className="text-[9px] text-slate-400 block font-bold">INTERNSHIPS</span>
-                        <span className="text-sm font-black text-indigo-500">{atsData.ml_prediction.features.internship_mentions ?? 1}</span>
-                      </div>
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-white/5">
-                        <span className="text-[9px] text-slate-400 block font-bold">CERTS</span>
-                        <span className="text-sm font-black text-cyan-500">{atsData.ml_prediction.features.certification_count ?? 3}</span>
-                      </div>
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-white/5">
-                        <span className="text-[9px] text-slate-400 block font-bold">SKILL RECENCY</span>
-                        <span className="text-sm font-black text-emerald-500">{atsData.ml_prediction.features.skill_recency_score ?? 0.85}</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
 
                 {/* Missing Target Skills */}
                 {atsData && atsData.missing_keywords && atsData.missing_keywords.length > 0 && (
