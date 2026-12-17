@@ -21,8 +21,6 @@ export interface InfraStatus {
   openrouter: boolean;
 }
 
-export type ThemeType = "paper" | "ink";
-
 export interface ThemeColors {
   primary: string;
   secondary: string;
@@ -42,44 +40,24 @@ export interface ThemeColors {
   textMuted?: string;
 }
 
-// Hex values on purpose: pages append alpha to them (`${primary}18`).
-export const themePresets: Record<ThemeType, ThemeColors> = {
-  paper: {
-    primary: "#B83A17",
-    secondary: "#191713",
-    accent: "#9E3213",
-    bgDark: "#EFEAE0",
-    glow: "rgba(184, 58, 23, 0.18)",
-    badgeBg: "rgba(184, 58, 23, 0.08)",
-    badgeBorder: "rgba(184, 58, 23, 0.3)",
-    badgeText: "#9E3213",
-    isDark: false,
-    bgGradient: "#EFEAE0",
-    panelBg: "#F7F3EB",
-    panelBorder: "rgba(25, 23, 19, 0.14)",
-    sidebarBg: "#F7F3EB",
-    headerBg: "#EFEAE0",
-    textColor: "#191713",
-    textMuted: "#6A6358",
-  },
-  ink: {
-    primary: "#F0643C",
-    secondary: "#ECE6DA",
-    accent: "#D9461E",
-    bgDark: "#13120F",
-    glow: "rgba(240, 100, 60, 0.2)",
-    badgeBg: "rgba(240, 100, 60, 0.12)",
-    badgeBorder: "rgba(240, 100, 60, 0.35)",
-    badgeText: "#F0643C",
-    isDark: true,
-    bgGradient: "#13120F",
-    panelBg: "#1C1A16",
-    panelBorder: "rgba(236, 230, 218, 0.13)",
-    sidebarBg: "#1C1A16",
-    headerBg: "#13120F",
-    textColor: "#ECE6DA",
-    textMuted: "#9A9384",
-  },
+// The one city palette. Hex on purpose: pages append alpha to these (`${primary}18`).
+export const cityColors: ThemeColors = {
+  primary: "#2F5BE0",
+  secondary: "#13263A",
+  accent: "#2F5BE0",
+  bgDark: "#E9F1F7",
+  glow: "rgba(47, 91, 224, 0.16)",
+  badgeBg: "rgba(76, 125, 255, 0.12)",
+  badgeBorder: "rgba(47, 91, 224, 0.35)",
+  badgeText: "#2F5BE0",
+  isDark: false,
+  bgGradient: "#E9F1F7",
+  panelBg: "#FFFFFF",
+  panelBorder: "#C9D6E2",
+  sidebarBg: "#FFFFFF",
+  headerBg: "#E9F1F7",
+  textColor: "#13263A",
+  textMuted: "#46607A",
 };
 
 interface AppContextType {
@@ -97,8 +75,6 @@ interface AppContextType {
   primaryProvider: string;
   chatHistory: Message[];
   infraStatus: InfraStatus;
-  theme: ThemeType;
-  setTheme: (t: ThemeType) => void;
   currentThemeColors: ThemeColors;
   login: (token: string, user: any) => void;
   logout: () => void;
@@ -134,7 +110,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [geminiApiKey, setGeminiApiState] = useState<string>("");
   const [openrouterApiKey, setOpenrouterApiState] = useState<string>("");
   const [primaryProvider, setPrimaryProviderState] = useState<string>("groq");
-  const [theme, setThemeState] = useState<ThemeType>("paper");
   const [chatHistory, setChatHistoryState] = useState<Message[]>([]);
   const [infraStatus, setInfraStatus] = useState<InfraStatus>({
     backend: false,
@@ -165,7 +140,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setGeminiApiState(localStorage.getItem("geminiApiKey") || "");
       setOpenrouterApiState(localStorage.getItem("openrouterApiKey") || "");
       setPrimaryProviderState(localStorage.getItem("primaryProvider") || "groq");
-      setThemeState(localStorage.getItem("theme") === "ink" ? "ink" : "paper");
       try {
         const h = localStorage.getItem("chatHistory");
         if (h) setChatHistoryState(JSON.parse(h));
@@ -179,51 +153,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const colors = themePresets[theme] || themePresets.paper;
-    const root = document.documentElement;
-
-    root.setAttribute("data-theme", theme);
-    if (colors.isDark) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-
-    root.style.setProperty("--color-indigo", colors.primary);
-    root.style.setProperty("--color-indigo-primary", colors.primary);
-    root.style.setProperty("--color-teal", colors.secondary);
-    root.style.setProperty("--color-teal-secondary", colors.secondary);
-    root.style.setProperty("--color-coral-accent", colors.accent);
-    root.style.setProperty("--glow-color", colors.glow);
-
-    root.style.setProperty("--theme-primary", colors.primary);
-    root.style.setProperty("--theme-secondary", colors.secondary);
-    root.style.setProperty("--theme-accent", colors.accent);
-    root.style.setProperty("--theme-bg", colors.bgDark);
-    root.style.setProperty("--theme-bg-gradient", colors.bgGradient || colors.bgDark);
-    root.style.setProperty("--theme-glow", colors.glow);
-    root.style.setProperty("--theme-badge-bg", colors.badgeBg);
-    root.style.setProperty("--theme-badge-border", colors.badgeBorder);
-    root.style.setProperty("--theme-badge-text", colors.badgeText);
-    root.style.setProperty("--theme-panel-bg", colors.panelBg || "rgba(255, 255, 255, 0.8)");
-    root.style.setProperty("--theme-panel-border", colors.panelBorder || "rgba(224, 231, 255, 0.85)");
-    root.style.setProperty("--theme-sidebar-bg", colors.sidebarBg || "rgba(255, 255, 255, 0.88)");
-    root.style.setProperty("--theme-header-bg", colors.headerBg || "rgba(255, 255, 255, 0.78)");
-    root.style.setProperty("--theme-text", colors.textColor || "#0F172A");
-    root.style.setProperty("--theme-text-muted", colors.textMuted || "#64748B");
-    root.style.setProperty("--background", colors.bgDark);
-    root.style.setProperty("--foreground", colors.textColor || "#0F172A");
-
-    document.body.style.background = colors.bgGradient || colors.bgDark;
-    document.body.style.color = colors.textColor || "#0F172A";
-  }, [theme]);
-
-  const setTheme = (t: ThemeType) => {
-    setThemeState(t);
-    localStorage.setItem("theme", t);
-  };
 
   const login = (t: string, u: any) => {
     setTokenState(t);
@@ -369,9 +298,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         primaryProvider,
         chatHistory,
         infraStatus,
-        theme,
-        setTheme,
-        currentThemeColors: themePresets[theme] || themePresets.paper,
+        currentThemeColors: cityColors,
         login,
         logout,
         setResume,

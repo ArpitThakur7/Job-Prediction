@@ -6,7 +6,6 @@ import { ArrowUpRight, Download, FileText, LayoutGrid, List, NotebookPen, Refres
 import { salvoClient, ApplicationRecord, SalvoApiError } from "@/lib/salvoClient";
 import { fitColor } from "@/lib/jobScore";
 import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
-import { useApp } from "@/context/AppContext";
 import { useToast } from "@/context/ToastContext";
 import { playPixelFx, PixelFxKind } from "@/components/fx/pixelFx";
 
@@ -43,7 +42,6 @@ const shortDate = (v?: string) => {
 };
 
 export default function ApplicationsTrackerPage() {
-  const { theme } = useApp();
   const { addToast } = useToast();
   const [sheets, setSheets] = useState<Record<string, ApplicationRecord[]>>({});
   const [sheet, setSheet] = useState("Applications");
@@ -97,7 +95,7 @@ export default function ApplicationsTrackerPage() {
     const stamp = next === "applied" && !before.appliedOn ? new Date().toISOString().slice(0, 10) : null;
     patchLocal(url, { status: next, ...(stamp ? { appliedOn: stamp } : {}) });
     const fx = FX_FOR[next];
-    if (fx) requestAnimationFrame(() => playPixelFx(fx, document.querySelector(`[data-app="${CSS.escape(url)}"]`), theme === "ink"));
+    if (fx) requestAnimationFrame(() => playPixelFx(fx, document.querySelector(`[data-app="${CSS.escape(url)}"]`), false));
     try {
       await salvoClient.patchApplication(url, "status", next, sheet);
       if (stamp) await salvoClient.patchApplication(url, "appliedOn", stamp, sheet);

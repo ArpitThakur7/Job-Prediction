@@ -19,7 +19,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import ThemeSwitcher from "@/components/3d/ThemeSwitcher";
 
 type NavItem = { name: string; href: string; icon: LucideIcon; desc?: string };
 
@@ -146,7 +145,6 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
           <div className="flex items-center gap-2">
             <div className="hidden sm:block">
-              <ThemeSwitcher />
             </div>
             <div className="min-[821px]:hidden">
               <ServiceStatus status={infraStatus} compact />
@@ -238,7 +236,6 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
                 );
               })}
             </div>
-            <ThemeSwitcher />
           </div>
         </div>
       )}

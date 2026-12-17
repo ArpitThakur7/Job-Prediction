@@ -1,103 +1,110 @@
 @import "tailwindcss";
 
+/* One light theme. Old `dark:` utilities stay tied to a .dark class nothing sets, so OS dark mode can't trigger them. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --color-indigo-primary: var(--signal);
-  --color-teal-secondary: var(--ink);
-  --color-coral-accent: var(--signal);
-  --color-mint-success: var(--fit-high);
-  --color-lavender-light: var(--paper-2);
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-panel: var(--panel);
+  --color-strong: var(--band-strong);
+  --color-strong-text: var(--band-strong-text);
+  --color-good: var(--band-good);
+  --color-fair: var(--band-fair);
+  --color-below: var(--band-below);
 
-  --font-sans: var(--font-inter);
-  --font-heading: var(--font-plus-jakarta);
-  --font-mono: var(--font-jetbrains-mono);
+  /* Legacy names some pages still use; they map onto the city palette. */
+  --color-indigo-primary: var(--band-strong-text);
+  --color-teal-secondary: var(--ink);
+  --color-coral-accent: var(--band-strong-text);
+  --color-mint-success: var(--band-good);
+  --color-lavender-light: var(--panel);
+
+  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  --font-heading: var(--font-display);
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 /*
- * Paper & ink. One signal colour (vermilion, the arrow's fletching), hairline rules,
- * a serif for display and a mono for numbers. AppContext writes the --theme-* values.
+ * The city. Pale plan paper, navy ink, and four score colours that mean the same
+ * thing everywhere: strong 75+, good 60-74, fair 50-59, below 50. No other accents.
  */
 :root {
-  --paper: #EFEAE0;
-  --paper-2: #F7F3EB;
-  --ink: #191713;
-  --ink-muted: #6A6358;
-  --line: rgba(25, 23, 19, 0.14);
-  --signal: #B83A17;
-
-  --background: var(--paper);
-  --foreground: var(--ink);
-  --font-inter: var(--font-instrument), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-plus-jakarta: var(--font-fraunces), Georgia, serif;
-  --font-jetbrains-mono: var(--font-plex-mono), ui-monospace, 'Courier New', monospace;
+  --page: #E9F1F7;
+  --ink: #13263A;
+  --muted: #46607A;
+  --rule: #C9D6E2;
+  --panel: #FFFFFF;
+  --band-strong: #4C7DFF;
+  --band-strong-text: #2F5BE0;
+  --band-good: #6FD3A6;
+  --band-fair: #FFB547;
+  --band-below: #B7C6D6;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --radius: 6px;
+  --radius: 12px;
 
-  /* Surfaces: flat paper, no blur. Names kept so every page picks them up. */
-  --glass-bg: var(--paper-2);
-  --glass-bg-strong: var(--paper-2);
-  --glass-edge: var(--line);
-  --glass-line: var(--line);
+  --background: var(--page);
+  --foreground: var(--ink);
+
+  /* Legacy names kept while pages move over (removed in the cleanup task). */
+  --paper: var(--page);
+  --paper-2: var(--panel);
+  --ink-muted: var(--muted);
+  --line: var(--rule);
+  --signal: var(--band-strong-text);
+  --fit-high: var(--band-strong-text);
+  --fit-mid: #9A6408;
+  --fit-low: var(--muted);
+  --glass-bg: var(--panel);
+  --glass-bg-strong: var(--panel);
+  --glass-edge: var(--rule);
+  --glass-line: var(--rule);
   --glass-shadow: none;
-  --fit-high: #2A7347;
-  --fit-mid: #8F5E10;
-  --fit-low: #6F685C;
-
-  --theme-primary: var(--signal);
+  --theme-primary: var(--band-strong-text);
   --theme-secondary: var(--ink);
-  --theme-accent: var(--signal);
-  --theme-bg: var(--paper);
-  --theme-bg-gradient: var(--paper);
+  --theme-accent: var(--band-strong-text);
+  --theme-bg: var(--page);
+  --theme-bg-gradient: var(--page);
   --theme-glow: transparent;
-  --theme-badge-bg: rgba(184, 58, 23, 0.08);
-  --theme-badge-border: rgba(184, 58, 23, 0.3);
-  --theme-badge-text: #B23A17;
-  --theme-panel-bg: var(--paper-2);
-  --theme-panel-border: var(--line);
-  --theme-sidebar-bg: var(--paper-2);
-  --theme-header-bg: var(--paper);
+  --theme-badge-bg: rgba(76, 125, 255, 0.12);
+  --theme-badge-border: rgba(47, 91, 224, 0.35);
+  --theme-badge-text: var(--band-strong-text);
+  --theme-panel-bg: var(--panel);
+  --theme-panel-border: var(--rule);
+  --theme-sidebar-bg: var(--panel);
+  --theme-header-bg: var(--page);
   --theme-text: var(--ink);
-  --theme-text-muted: var(--ink-muted);
-}
-
-.dark {
-  --paper: #13120F;
-  --paper-2: #1C1A16;
-  --ink: #ECE6DA;
-  --ink-muted: #9A9384;
-  --line: rgba(236, 230, 218, 0.13);
-  --signal: #F0643C;
-  --fit-high: #5DB37E;
-  --fit-mid: #D9A443;
-  --fit-low: #8E8678;
+  --theme-text-muted: var(--muted);
 }
 
 html {
-  background: var(--theme-bg, var(--paper));
+  background: var(--page);
+  color-scheme: light;
 }
 
 body {
-  background: var(--theme-bg-gradient, var(--paper));
-  color: var(--theme-text, var(--ink));
-  font-family: var(--font-inter), sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
   min-height: 100vh;
   margin: 0;
   overflow-x: hidden;
-  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 ::selection {
-  background: var(--signal);
-  color: var(--paper);
+  background: var(--band-strong);
+  color: #fff;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-plus-jakarta), serif;
-  font-variation-settings: "SOFT" 50;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.005em;
 }
 
 /* Surfaces. Unlayered, so they also tame the big rounded-[28px] utilities on every page. */
@@ -121,16 +128,16 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .font-display {
-  font-family: var(--font-plus-jakarta), serif;
-  font-optical-sizing: auto;
-  font-variation-settings: "SOFT" 50;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.005em;
 }
+/* Small supporting label. Sentence case, never tracked-out capitals. */
 .font-mono-label {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
 }
 .tabular { font-variant-numeric: tabular-nums; }
 
@@ -159,7 +166,7 @@ h1, h2, h3, h4, h5, h6 {
   transform: scale(0.97);
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn-ink:hover { background: var(--signal); }
+  .btn-ink:hover { background: #1F3A57; }
   .btn-line:hover { background: var(--ink); color: var(--paper); }
 }
 
@@ -187,7 +194,7 @@ h1, h2, h3, h4, h5, h6 {
   transition: transform 160ms var(--ease-out), background-color 0.2s ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn-primary-glow:hover { background: var(--signal); }
+  .btn-primary-glow:hover { background: #1F3A57; }
 }
 
 /* Range input used by the fit filter */
@@ -219,8 +226,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 :focus-visible {
-  outline: 2px solid var(--signal);
-  outline-offset: 2px;
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
   border-radius: 4px;
 }
 
@@ -253,9 +260,7 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: 4px;
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-family: var(--font-jetbrains-mono), monospace;
+  font-family: var(--font-sans);
   color: var(--ink-muted);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -278,23 +283,11 @@ h1, h2, h3, h4, h5, h6 {
   scrollbar-width: none;
 }
 
-/* Inner pages still use Tailwind's slate scale: keep it readable on paper and on ink */
-:root:not(.dark) .text-slate-100 { color: #191713 !important; }
-:root:not(.dark) .text-slate-200 { color: #2A2620 !important; }
-:root:not(.dark) .text-slate-300 { color: #3D382F !important; }
-:root:not(.dark) .text-slate-400 { color: #5C564B !important; }
-
-.dark .text-slate-900 { color: #ECE6DA !important; }
-.dark .text-slate-800 { color: #E2DBCD !important; }
-.dark .text-slate-700 { color: #D2CABA !important; }
-.dark .text-slate-600 { color: #B4AC9C !important; }
-.dark .text-slate-500 { color: #9A9384 !important; }
-.dark .bg-white { background-color: var(--paper-2) !important; }
-.dark .bg-slate-50 { background-color: rgba(236, 230, 218, 0.03) !important; }
-.dark .bg-slate-100 { background-color: rgba(236, 230, 218, 0.06) !important; }
-.dark .border-slate-200,
-.dark .border-\[\#E0E7FF\] { border-color: var(--line) !important; }
-.dark .border-slate-100 { border-color: rgba(236, 230, 218, 0.08) !important; }
+/* Inner pages still use Tailwind's slate scale: pull it onto the city's ink and muted */
+.text-slate-100 { color: var(--ink) !important; }
+.text-slate-200 { color: var(--ink) !important; }
+.text-slate-300 { color: #2B4259 !important; }
+.text-slate-400 { color: var(--muted) !important; }
 
 /* ── Home page ─────────────────────────────────────────────── */
 
@@ -314,7 +307,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 @media (hover: hover) and (pointer: fine) {
   .match-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-  .match-row:hover .match-arrow { transform: translateX(4px); color: var(--signal); }
+  .match-row:hover .match-arrow { transform: translateX(4px); color: var(--band-strong-text); }
 }
 
 .link-underline {

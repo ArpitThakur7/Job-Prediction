@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
+import { Big_Shoulders, Public_Sans } from "next/font/google";
 import "lenis/dist/lenis.css";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
@@ -7,12 +7,12 @@ import { ToastProvider } from "@/context/ToastContext";
 import LayoutShell from "@/components/LayoutShell";
 
 // Self-hosted by next/font: no request to Google at runtime and no font swap shifting the hero.
-const display = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["SOFT", "opsz"], variable: "--font-fraunces" });
-const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
-const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-mono" });
+// Big Shoulders comes from Chicago's civic signage: the city's own lettering for headings and scores.
+const display = Big_Shoulders({ subsets: ["latin"], weight: "variable", axes: ["opsz"], variable: "--font-big-shoulders" });
+const sans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans" });
 
 export const metadata: Metadata = {
-  title: "Fletch | Every job, scored against your resume",
+  title: "Fletch: find the jobs you fit",
   description: "Fletch scans the job boards, scores each posting against your resume, and helps you tailor it for the ones worth applying to.",
 };
 
@@ -22,28 +22,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`h-full antialiased ${display.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`h-full antialiased ${display.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  document.documentElement.classList.add("js");
-                  if (localStorage.getItem("theme") === "ink") {
-                    document.documentElement.classList.add("dark");
-                    document.documentElement.style.colorScheme = "dark";
-                  } else {
-                    document.documentElement.classList.remove("dark");
-                    document.documentElement.style.colorScheme = "light";
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add("js");` }} />
       </head>
-      <body className="min-h-full antialiased transition-colors duration-300">
+      <body className="min-h-full antialiased">
         <AppProvider>
           <ToastProvider>
             <LayoutShell>{children}</LayoutShell>
