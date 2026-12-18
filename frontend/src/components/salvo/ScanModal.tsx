@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
+import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { salvoClient, SalvoApiError } from "@/lib/salvoClient";
@@ -13,7 +12,6 @@ interface ScanModalProps {
 }
 
 export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanComplete }) => {
-  const [mode, setMode] = useState<"global" | "india">("global");
   const [scanning, setScanning] = useState(false);
   const [currentSource, setCurrentSource] = useState("");
   const [progress, setProgress] = useState(0);
@@ -21,9 +19,9 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
   const [completedCount, setCompletedCount] = useState(0);
   const [foundJobs, setFoundJobs] = useState(0);
   const [logs, setLogs] = useState<string[]>([]);
-  const [finishedStats, setFinishedStats] = useState<{ total?: number; title?: number; location?: number; experience?: number; kept?: number } | null>(null);
+  const [finishedStats, setFinishedStats] = useState<{ total?: number; stale?: number; kept?: number } | null>(null);
 
-  const [problem, setProblem] = useState<"" | "PROFILE_MISSING" | "OFFLINE">("");
+  const [problem, setProblem] = useState<"" | "OFFLINE">("");
   const reduce = useReducedMotion();
 
   const startScan = async () => {
@@ -35,7 +33,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
     setFoundJobs(0);
 
     try {
-      const res = await salvoClient.startScan(mode);
+      const res = await salvoClient.startScan();
       if (!res.scanId) throw new Error(res.error || "The scan didn't start.");
 
       salvoClient.createScanStream(
@@ -54,7 +52,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
           } else if (data.type === "done") {
             setScanning(false);
             setFinishedStats(data.stats);
-            setLogs((prev) => [...prev, `Done. ${data.totalJobs} jobs added to your feed and tracker.`]);
+            setLogs((prev) => [...prev, `Done. ${data.totalJobs} jobs are in your feed. Use the filters to narrow them down.`]);
             if (onScanComplete) onScanComplete();
           } else if (data.type === "error") {
             setScanning(false);
@@ -65,16 +63,15 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
       );
     } catch (err) {
       setScanning(false);
-      if (err instanceof SalvoApiError && err.code === "PROFILE_MISSING") setProblem("PROFILE_MISSING");
-      else if (err instanceof SalvoApiError && err.isOffline) setProblem("OFFLINE");
+      if (err instanceof SalvoApiError && err.isOffline) setProblem("OFFLINE");
       else setLogs((prev) => [...prev, `The scan didn't start: ${err instanceof Error ? err.message : String(err)}`]);
     }
   };
 
-  const modes = [
-    { id: "global" as const, name: "Global and remote", text: "Remote roles open worldwide" },
-    { id: "india" as const, name: "India", text: "Onsite, hybrid and remote roles in India" },
-  ];
+  // No questions first: opening the scanner starts the scan. Filters come after, in the job feed.
+  useEffect(() => {
+    if (isOpen && !scanning) startScan();
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <AnimatePresence>
@@ -97,7 +94,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
                   Scan job boards
                 </h2>
                 <p className="m-0 mt-1.5" style={{ color: "var(--muted)" }}>
-                  Checks over 130 public job boards and scores every opening against your resume.
+                  Checks over 130 public job boards and scores every opening against your resume. You can filter the results by role, place and level afterwards.
                 </p>
               </div>
               {!scanning && (
@@ -107,27 +104,6 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
               )}
             </div>
 
-            <fieldset className="my-5 border-0 p-0">
-              <legend className="mb-2 font-semibold">Where to look</legend>
-              <div className="grid grid-cols-2 gap-3">
-                {modes.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    disabled={scanning}
-                    aria-pressed={mode === m.id}
-                    onClick={() => setMode(m.id)}
-                    className="rounded-xl border p-3 text-left transition-colors disabled:opacity-60"
-                    style={mode === m.id ? { borderColor: "var(--ink)", background: "var(--page)", boxShadow: "inset 0 0 0 1px var(--ink)" } : { borderColor: "var(--rule)" }}
-                  >
-                    <b className="block font-semibold">{m.name}</b>
-                    <span className="text-[13px]" style={{ color: "var(--muted)" }}>
-                      {m.text}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
 
             {scanning && (
               <div className="my-5" role="status">
@@ -148,8 +124,8 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
               <dl className="my-4 grid grid-cols-3 gap-2 border-y py-3 text-center" style={{ borderColor: "var(--rule)" }}>
                 {[
                   ["Postings checked", finishedStats.total],
-                  ["Filtered out", (finishedStats.title || 0) + (finishedStats.location || 0) + (finishedStats.experience || 0)],
-                  ["Kept", finishedStats.kept],
+                  ["Too old", finishedStats.stale],
+                  ["In your feed", finishedStats.kept],
                 ].map(([label, n]) => (
                   <div key={label as string}>
                     <dd className="m-0 font-display text-[30px] font-black leading-none tabular">{n as number}</dd>
@@ -161,14 +137,6 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
               </dl>
             )}
 
-            {problem === "PROFILE_MISSING" && (
-              <p role="alert" className="my-4 rounded-xl border p-3" style={{ borderColor: "var(--band-fair)", background: "#FFF6E6" }}>
-                Set up your job preferences first, so the scan knows which roles and places to look for.{" "}
-                <Link href="/settings/salvo" className="font-semibold underline underline-offset-4">
-                  Set up preferences
-                </Link>
-              </p>
-            )}
             {problem === "OFFLINE" && (
               <p role="alert" className="my-4 rounded-xl border p-3" style={{ borderColor: "var(--rule)" }}>
                 The job engine isn&apos;t running. Start it, then try again.
@@ -190,7 +158,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
                     Close
                   </button>
                   <button type="button" onClick={startScan} className="btn-ink min-h-[44px]">
-                    Start scan
+                    Scan again
                   </button>
                 </>
               ) : (

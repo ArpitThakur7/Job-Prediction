@@ -37,11 +37,7 @@ export function isRemote(job: SalvoJob) {
 }
 
 export function isEarlyCareer(job: SalvoJob) {
-  return !!job.isInternship || /intern|junior|entry|graduate|trainee|apprentice/i.test(job.title || "");
-}
-
-export function isSenior(job: SalvoJob) {
-  return /senior|lead|principal|staff|architect|head of/i.test(job.title || "");
+  return !!job.isInternship || /\b(interns?(hip)?|junior|entry|graduate|trainee|apprentice)\b/i.test(job.title || "");
 }
 
 export function jobSource(job: SalvoJob) {

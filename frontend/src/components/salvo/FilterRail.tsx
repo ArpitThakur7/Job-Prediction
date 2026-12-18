@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { Search, X } from "lucide-react";
-import { SalvoJob } from "@/lib/salvoClient";
-import { bandColor, bandFor, jobScore, jobSource } from "@/lib/jobScore";
+import React from "react";
+import { MapPin, Search, X } from "lucide-react";
+import { JobSearchResult } from "@/lib/salvoClient";
+import { bandColor, bandFor } from "@/lib/jobScore";
 
 export type Level = "any" | "early" | "senior";
-export type Market = "global" | "india" | "saved";
+export type Market = "all" | "saved";
 
 export interface Filters {
   query: string;
+  location: string;
   minFit: number;
   sources: string[];
   level: Level;
@@ -20,6 +21,7 @@ export interface Filters {
 
 export const defaultFilters: Filters = {
   query: "",
+  location: "",
   minFit: 0,
   sources: [],
   level: "any",
@@ -28,45 +30,36 @@ export const defaultFilters: Filters = {
   showHidden: false,
 };
 
-export const topics: { id: string; label: string; pattern: RegExp }[] = [
-  { id: "ai", label: "Python and AI", pattern: /python|pytorch|tensorflow|machine learning|\bml\b|\bai\b|llm|data scien/i },
-  { id: "frontend", label: "Frontend", pattern: /react|frontend|front-end|next\.?js|typescript|vue|angular/i },
-  { id: "backend", label: "Backend and APIs", pattern: /backend|back-end|node|django|flask|fastapi|golang|\bjava\b|\bapi\b|postgres/i },
-  { id: "data", label: "Data", pattern: /data engineer|analytics|\bsql\b|spark|airflow|dbt|warehouse/i },
-  { id: "devops", label: "Cloud and DevOps", pattern: /devops|kubernetes|\bk8s\b|aws|gcp|azure|terraform|\bsre\b/i },
+/** Topic ids match the engine's patterns in engine/lib/job-search.mjs. */
+export const topics: { id: string; label: string }[] = [
+  { id: "ai", label: "Python and AI" },
+  { id: "frontend", label: "Frontend" },
+  { id: "backend", label: "Backend and APIs" },
+  { id: "data", label: "Data" },
+  { id: "devops", label: "Cloud and DevOps" },
 ];
 
+const PLACES = ["India", "United States", "United Kingdom", "Germany", "Canada", "Singapore"];
+
 interface Props {
-  jobs: SalvoJob[];
+  facets: JobSearchResult["facets"];
   filters: Filters;
   onChange: (next: Partial<Filters>) => void;
   onReset: () => void;
   market: Market;
   onMarket: (m: Market) => void;
   savedCount: number;
-  hiddenCount: number;
   searchRef?: React.Ref<HTMLInputElement>;
 }
 
 const BUCKETS = 20;
 
-export default function FilterRail({ jobs, filters, onChange, onReset, market, onMarket, savedCount, hiddenCount, searchRef }: Props) {
-  const histogram = useMemo(() => {
-    const counts = new Array(BUCKETS).fill(0);
-    jobs.forEach((j) => {
-      counts[Math.min(BUCKETS - 1, Math.floor(jobScore(j) / (100 / BUCKETS)))]++;
-    });
-    return counts;
-  }, [jobs]);
+export default function FilterRail({ facets, filters, onChange, onReset, market, onMarket, savedCount, searchRef }: Props) {
+  const { histogram, sources, hiddenCount } = facets;
   const peak = Math.max(1, ...histogram);
-
-  const sources = useMemo(() => {
-    const map = new Map<string, number>();
-    jobs.forEach((j) => map.set(jobSource(j), (map.get(jobSource(j)) || 0) + 1));
-    return [...map.entries()].sort((a, b) => b[1] - a[1]);
-  }, [jobs]);
-
-  const atOrAbove = jobs.filter((j) => jobScore(j) >= filters.minFit).length;
+  const marketTotal = histogram.reduce((a, b) => a + b, 0);
+  // minFit moves in steps of 5, the same width as a histogram bucket.
+  const atOrAbove = histogram.slice(Math.floor(filters.minFit / (100 / BUCKETS))).reduce((a, b) => a + b, 0);
   const dirty = JSON.stringify({ ...filters, showHidden: false }) !== JSON.stringify({ ...defaultFilters });
 
   const toggleSource = (s: string) =>
@@ -92,12 +85,11 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
 
       {/* Market */}
       <fieldset>
-        <legend className="font-semibold mb-2">Market</legend>
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05]">
+        <legend className="font-semibold mb-2">Show</legend>
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05]">
           {(
             [
-              ["global", "Global"],
-              ["india", "India"],
+              ["all", "All jobs"],
               ["saved", `Saved ${savedCount}`],
             ] as [Market, string][]
           ).map(([id, label]) => (
@@ -109,6 +101,30 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
             >
               {label}
             </button>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* Location */}
+      <fieldset>
+        <legend className="font-semibold mb-2">Location</legend>
+        <div className="relative">
+          <MapPin size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" aria-hidden />
+          <input
+            type="search"
+            value={filters.location}
+            onChange={(e) => onChange({ location: e.target.value })}
+            placeholder="City or country"
+            aria-label="Location"
+            className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-white/70 border outline-none focus:ring-2"
+            style={{ borderColor: "var(--rule)", ["--tw-ring-color" as string]: "var(--band-strong-text)" }}
+          />
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {PLACES.map((p) => (
+            <Chip key={p} active={filters.location === p} onClick={() => onChange({ location: filters.location === p ? "" : p })}>
+              {p}
+            </Chip>
           ))}
         </div>
       </fieldset>
@@ -145,7 +161,7 @@ export default function FilterRail({ jobs, filters, onChange, onReset, market, o
           aria-label="Minimum fit score"
         />
         <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
-          {atOrAbove} of {jobs.length} jobs score {filters.minFit} or higher
+          {atOrAbove} of {marketTotal} jobs score {filters.minFit} or higher
         </p>
       </fieldset>
 

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, readdir, mkdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve, dirname, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +7,8 @@ import { spawn } from 'node:child_process';
 import { ROOT, loadProfile, loadBoards, loadYaml } from './lib/config.mjs';
 import { XlsxStore } from './lib/store/xlsx-store.mjs';
 import { loadProviders, resolveProvider } from './providers/_registry.mjs';
-import { fetchAllJobs } from './lib/discover.mjs';
-import { applyFilters } from './lib/filter.mjs';
+import { dedupe, isFresh, scoreJob } from './lib/filter.mjs';
+import { searchJobs } from './lib/job-search.mjs';
 import { getRescoreStatus, rescoreBasicJobsIfBackendBack, rescoreSavedJobs, scoreJobs, writeJsonAtomic } from './lib/scoring.mjs';
 import { buildSystemPrompt, finalizeTailoredJob, tailorForJob } from './tailor.mjs';
 import { getCachedReview, readMasterResume, resumeHash, reviewJob } from './lib/review.mjs';
@@ -115,9 +115,6 @@ async function handleHealth(res) {
 }
 
 async function handleScan(req, res) {
-  if (!existsSync(join(ROOT, 'config/profile.yaml'))) {
-    return sendJson(res, 409, { error: 'Set up your job preferences in Settings first', code: 'PROFILE_MISSING' });
-  }
   // Scan deduplication: reject if a scan is already running
   if (activeScanId) {
     const existing = activeScans.get(activeScanId);
@@ -151,7 +148,9 @@ async function handleScan(req, res) {
   // Run scan in background
   (async () => {
     try {
-      const [profile, boards] = await Promise.all([loadProfile(), loadBoards()]);
+      // Preferences are optional: without them every job is kept and the feed's filters narrow it.
+      const hasProfile = existsSync(join(ROOT, 'config/profile.yaml'));
+      const [profile, boards] = await Promise.all([hasProfile ? loadProfile() : null, loadBoards()]);
       const entries = [...(boards.job_boards || []), ...(boards.tracked_companies || [])];
 
       const broadcast = (data) => {
@@ -189,20 +188,21 @@ async function handleScan(req, res) {
       }
 
       broadcast({ type: 'filtering', rawCount: allJobs.length });
-      const { jobs: deduped } = await fetchAllJobs(boards, { log: false });
-      const { jobs: filtered, stats } = applyFilters(deduped, profile);
+      // Only stale postings are dropped here; role, place and level are filters in the feed.
+      const deduped = dedupe(allJobs);
+      const fresh = deduped.filter((j) => isFresh(j, profile?.freshness_days ?? 21));
+      const stats = { total: deduped.length, stale: deduped.length - fresh.length, kept: fresh.length };
+      const withReasons = profile ? fresh.map((j) => ({ ...j, ...scoreJob(j, profile) })) : fresh;
 
       // Fit score from the backend (basic rule score if it is offline or has no resume)
-      const { jobs: scoredJobs } = await scoreJobs(filtered, profile);
+      const { jobs: scoredJobs } = await scoreJobs(withReasons, profile);
       scoredJobs.sort((a, b) => b.combinedScore - a.combinedScore);
 
-      // Save pipeline file
-      const outPath = join(ROOT, mode === 'india' ? 'data/pipeline-india.json' : 'data/pipeline.json');
-      await writeJsonAtomic(outPath, { scannedAt: new Date().toISOString(), stats, jobs: scoredJobs });
+      // One feed for every market: India, remote and the rest are location filters now.
+      await writeJsonAtomic(join(ROOT, 'data/pipeline.json'), { scannedAt: new Date().toISOString(), stats, jobs: scoredJobs });
 
-      // Merge into applications.xlsx tracker
-      const sheetName = mode === 'india' ? 'India Market' : 'Applications';
-      await STORE.mergeScannedJobs(scoredJobs, sheetName);
+      // The tracker gets the matches only, not all 10k+ postings.
+      await STORE.mergeScannedJobs(scoredJobs.filter((j) => j.verdict !== 'Moderate Match'), 'Applications');
 
       scanState.status = 'completed';
       scanState.jobsFound = scoredJobs.length;
@@ -244,25 +244,42 @@ function handleScanStream(req, res, scanId) {
   req.on('close', () => scan.clients.delete(res));
 }
 
+// The pipeline can be ~80 MB after a full scan: parse it once per write, not per request.
+let pipelineCache = { mtimeMs: -1, data: null };
+async function loadPipeline() {
+  const path = join(ROOT, 'data/pipeline.json');
+  if (!existsSync(path)) return null;
+  const { mtimeMs } = await stat(path);
+  if (mtimeMs !== pipelineCache.mtimeMs) pipelineCache = { mtimeMs, data: JSON.parse(await readFile(path, 'utf8')) };
+  return pipelineCache.data;
+}
+
+async function handleSearchJobs(req, res) {
+  const body = await readJsonBody(req);
+  const pipeline = await loadPipeline();
+  if (!pipeline) {
+    return sendJson(res, 200, { jobs: [], total: 0, scannedAt: null, facets: { sources: [], histogram: new Array(20).fill(0), hiddenCount: 0 } });
+  }
+  sendJson(res, 200, { ...searchJobs(pipeline.jobs || [], body || {}), scannedAt: pipeline.scannedAt });
+}
+
 async function handleGetJobs(url, res) {
   const queryUrl = url.searchParams.get('url') || url.searchParams.get('id');
   if (queryUrl) {
     return await handleGetJobById(queryUrl, res);
   }
 
-  const mode = url.searchParams.get('mode') === 'india' ? 'india' : 'global';
   const query = (url.searchParams.get('query') || '').toLowerCase();
   const source = url.searchParams.get('source') || '';
   const minScore = Number(url.searchParams.get('minScore') || 0);
   const page = Math.max(1, Number(url.searchParams.get('page') || 1));
   const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') || 25)));
 
-  const path = join(ROOT, mode === 'india' ? 'data/pipeline-india.json' : 'data/pipeline.json');
-  if (!existsSync(path)) {
+  const pipeline = await loadPipeline();
+  if (!pipeline) {
     return sendJson(res, 200, { jobs: [], total: 0, scannedAt: null, message: 'No scan has been run yet' });
   }
 
-  const pipeline = JSON.parse(await readFile(path, 'utf8'));
   let jobs = pipeline.jobs || [];
 
   if (query) {
@@ -626,6 +643,7 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/api/providers/health' && req.method === 'GET') return await handleProviderHealth(res);
     if (url.pathname === '/api/jobs' && req.method === 'GET') return await handleGetJobs(url, res);
+    if (url.pathname === '/api/jobs/search' && req.method === 'POST') return await handleSearchJobs(req, res);
     // Job actions are matched before the generic job route, which would swallow them.
     const action = url.pathname.match(/^\/api\/jobs\/(.+)\/(tailor|prep|review)$/);
     if (action) {

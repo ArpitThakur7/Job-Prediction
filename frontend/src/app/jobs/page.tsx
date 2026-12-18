@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, SlidersHorizontal, X } from "lucide-react";
-import { salvoClient, SalvoJob, SalvoApiError } from "@/lib/salvoClient";
-import { isEarlyCareer, isRemote, isSenior, jobScore, jobSource } from "@/lib/jobScore";
+import { salvoClient, SalvoJob, SalvoApiError, JobSearchResult } from "@/lib/salvoClient";
+import { jobScore } from "@/lib/jobScore";
 import { sendFeedback } from "@/lib/feedback";
 import JobRowList from "@/components/salvo/JobRowList";
 import JobPreviewDrawer from "@/components/salvo/JobPreviewDrawer";
@@ -41,14 +41,16 @@ export default function JobsPage() {
   const { addToast } = useToast();
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const [allJobs, setAllJobs] = useState<SalvoJob[]>([]);
+  const [jobs, setJobs] = useState<SalvoJob[]>([]);
+  const [total, setTotal] = useState(0);
+  const [facets, setFacets] = useState<JobSearchResult["facets"]>({ sources: [], histogram: new Array(20).fill(0), hiddenCount: 0 });
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [scannedAt, setScannedAt] = useState<string | null>(null);
 
-  const [market, setMarket] = useState<Market>("global");
+  const [market, setMarket] = useState<Market>("all");
   const [filters, setFilters] = useState<Filters>(defaultFilters);
-  const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("fit");
   const [page, setPage] = useState(1);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -75,11 +77,6 @@ export default function JobsPage() {
     focusUrl.current = params.get("focus");
   }, []);
 
-  // Debounce typing into the search box.
-  useEffect(() => {
-    const t = setTimeout(() => setQuery(filters.query.trim().toLowerCase()), 200);
-    return () => clearTimeout(t);
-  }, [filters.query]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -93,39 +90,56 @@ export default function JobsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const fetchJobs = useCallback(
-    async (manual = false) => {
-      if (manual) setRefreshing(true);
-      else setLoading(true);
+  // The engine filters and pages the feed: a full scan holds 10k+ jobs, too many for the browser.
+  // Saved and dismissed jobs live in this browser, so their urls travel with the request.
+  const savedKey = market === "saved" ? [...saved].join("\n") : "";
+  const hiddenKey = [...hidden].join("\n");
+  useEffect(() => {
+    let stale = false;
+    const t = setTimeout(async () => {
       try {
-        const data = await salvoClient.getJobs({ mode: market === "india" ? "india" : "global", limit: 150 });
-        const jobs: SalvoJob[] = (data.jobs || []).filter((j: SalvoJob) => !j.blocked);
-        setAllJobs(jobs);
+        const data = await salvoClient.searchJobs({
+          ...filters,
+          sort: sortBy,
+          page,
+          limit: PAGE_SIZE,
+          only: market === "saved" ? (savedKey ? savedKey.split("\n") : []) : undefined,
+          hidden: hiddenKey ? hiddenKey.split("\n") : [],
+        });
+        if (stale) return;
+        setJobs(data.jobs || []);
+        setTotal(data.total || 0);
+        setFacets(data.facets);
         setScannedAt(data.scannedAt || null);
-        if (focusUrl.current) {
-          const match = jobs.find((j) => j.url === focusUrl.current);
-          if (match) setPreviewJob(match);
-          focusUrl.current = null;
-        }
-        if (manual) addToast({ type: "success", title: "Feed refreshed", message: `${jobs.length} jobs loaded.` });
       } catch (err) {
-        if (!(err instanceof SalvoApiError && err.isOffline)) {
+        if (!stale && !(err instanceof SalvoApiError && err.isOffline)) {
           addToast({ type: "error", title: "Couldn't load jobs", message: err instanceof Error ? err.message : String(err) });
         }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (!stale) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
-    },
-    [market, addToast]
-  );
+    }, 200); // debounce typing and slider drags
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [filters, sortBy, page, market, savedKey, hiddenKey, reloadKey, addToast]);
 
-  // Refetch only when switching between the global and India pipelines; "saved" filters locally.
-  const pipeline = market === "india" ? "india" : "global";
+  const fetchJobs = (manual = false) => {
+    if (manual) setRefreshing(true);
+    setReloadKey((n) => n + 1);
+  };
+
+  // ?focus=<job url> from the home page opens that job.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading data from the engine is the effect's job
-    fetchJobs();
-  }, [pipeline]); // eslint-disable-line react-hooks/exhaustive-deps
+    const url = focusUrl.current;
+    if (!url) return;
+    focusUrl.current = null;
+    salvoClient.getJob(url).then((d) => d?.job && setPreviewJob(d.job)).catch(() => {});
+  }, []);
 
   const updateFilters = (next: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...next }));
@@ -175,37 +189,9 @@ export default function JobsPage() {
 
   const openApply = (job: SalvoJob) => setApplyJob(job);
 
-  // Jobs in the current market, before the panel filters — used for the histogram and board counts.
-  const marketJobs = useMemo(
-    () => (market === "saved" ? allJobs.filter((j) => saved.has(j.url)) : allJobs),
-    [allJobs, market, saved]
-  );
-
-  const results = useMemo(() => {
-    const topic = topics.find((t) => t.id === filters.topic);
-    const list = marketJobs.filter((j) => {
-      if (!filters.showHidden && hidden.has(j.url)) return false;
-      if (jobScore(j) < filters.minFit) return false;
-      if (filters.sources.length && !filters.sources.includes(jobSource(j))) return false;
-      if (filters.level === "early" && !isEarlyCareer(j)) return false;
-      if (filters.level === "senior" && !isSenior(j)) return false;
-      if (filters.remoteOnly && !isRemote(j)) return false;
-      const text = `${j.title} ${j.company} ${j.location} ${j.description || ""} ${(j.reasons || []).join(" ")}`;
-      if (topic && !topic.pattern.test(text)) return false;
-      if (query && !text.toLowerCase().includes(query)) return false;
-      return true;
-    });
-    return list.sort((a, b) => {
-      if (sortBy === "newest") return (b.postedAt || 0) - (a.postedAt || 0);
-      if (sortBy === "company") return (a.company || "").localeCompare(b.company || "");
-      return jobScore(b) - jobScore(a);
-    });
-  }, [marketJobs, filters, query, sortBy, hidden]);
-
-  const totalPages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
-  const pageJobs = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const hiddenCount = marketJobs.filter((j) => hidden.has(j.url)).length;
-  const basicScores = allJobs.some((j) => j.scoreSource === "basic");
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageJobs = jobs;
+  const basicScores = jobs.some((j) => j.scoreSource === "basic");
 
   // A small reward the first time a job scores 75 or more: one burst on its row, never again for that job.
   useEffect(() => {
@@ -221,6 +207,7 @@ export default function JobsPage() {
 
   const chips: { label: string; clear: () => void }[] = [];
   if (filters.query) chips.push({ label: `“${filters.query}”`, clear: () => updateFilters({ query: "" }) });
+  if (filters.location) chips.push({ label: `In ${filters.location}`, clear: () => updateFilters({ location: "" }) });
   if (filters.minFit) chips.push({ label: `Score ${filters.minFit} or more`, clear: () => updateFilters({ minFit: 0 }) });
   if (filters.level !== "any") chips.push({ label: filters.level === "early" ? "Early career" : "Senior", clear: () => updateFilters({ level: "any" }) });
   if (filters.remoteOnly) chips.push({ label: "Remote only", clear: () => updateFilters({ remoteOnly: false }) });
@@ -229,7 +216,7 @@ export default function JobsPage() {
 
   const rail = (
     <FilterRail
-      jobs={marketJobs}
+      facets={facets}
       filters={filters}
       onChange={updateFilters}
       onReset={resetFilters}
@@ -239,7 +226,6 @@ export default function JobsPage() {
         setPage(1);
       }}
       savedCount={saved.size}
-      hiddenCount={hiddenCount}
       searchRef={searchRef}
     />
   );
@@ -256,10 +242,10 @@ export default function JobsPage() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="mr-auto">
               <p className="m-0 font-display text-[32px] font-extrabold leading-none tabular">
-                {loading ? "Loading jobs" : `${results.length} ${results.length === 1 ? "job" : "jobs"}`}
+                {loading ? "Loading jobs" : `${total.toLocaleString()} ${total === 1 ? "job" : "jobs"}`}
               </p>
               <p className="m-0 mt-1 text-[14px]" style={{ color: "var(--muted)" }}>
-                {market === "saved" ? "Your saved jobs" : market === "india" ? "India market" : "Global and remote"}
+                {market === "saved" ? "Your saved jobs" : "Every job from the last scan"}
                 {scannedAt && `, last scan ${new Date(scannedAt).toLocaleDateString()}`}
               </p>
             </div>
@@ -388,7 +374,7 @@ export default function JobsPage() {
                   </button>
                 )}
                 <button
-                  onClick={() => (market === "saved" ? setMarket("global") : setScanOpen(true))}
+                  onClick={() => (market === "saved" ? setMarket("all") : setScanOpen(true))}
                   className="btn-ink min-h-[44px]"
                 >
                   {market === "saved" ? "Browse all jobs" : "Scan job boards"}
@@ -419,7 +405,7 @@ export default function JobsPage() {
               onClick={() => setSheetOpen(false)}
               className="btn-ink mt-6 min-h-[48px] w-full justify-center"
             >
-              Show {results.length} jobs
+              Show {total.toLocaleString()} jobs
             </button>
           </div>
         </div>

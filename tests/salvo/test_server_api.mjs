@@ -134,19 +134,76 @@ test('GET and POST /api/scoring reads and updates scoring config', async () => {
 
 
 
-test('scan with no config/profile.yaml returns 409 PROFILE_MISSING', async () => {
+test('scan runs with no config/profile.yaml: no preferences asked first', async () => {
   const profile = join(TMP, 'config/profile.yaml');
-  const saved = readFileSync(profile);
+  const boards = join(TMP, 'config/boards.yaml');
+  const savedProfile = readFileSync(profile);
+  const savedBoards = readFileSync(boards);
   rmSync(profile);
+  rmSync(join(TMP, 'data/pipeline.json'), { force: true });
+  // One entry no provider claims: the scan runs end to end without touching the network.
+  writeFileSync(boards, 'job_boards:\n  - name: Nothing\n    provider: none\ntracked_companies: []\n');
   try {
     const res = await fetch(`${BASE}/api/scan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    assert.equal(res.status, 409);
-    const data = await res.json();
-    assert.equal(data.code, 'PROFILE_MISSING');
-    assert.match(data.error, /Settings/);
+    assert.equal(res.status, 202);
+    for (let i = 0; i < 100 && !existsSync(join(TMP, 'data/pipeline.json')); i++) await sleep(20);
+    const pipeline = JSON.parse(readFileSync(join(TMP, 'data/pipeline.json'), 'utf8'));
+    assert.deepEqual(pipeline.stats, { total: 0, stale: 0, kept: 0 });
   } finally {
-    writeFileSync(profile, saved);
+    writeFileSync(profile, savedProfile);
+    writeFileSync(boards, savedBoards);
   }
+});
+
+test('POST /api/jobs/search filters, pages and counts the feed', async () => {
+  const day = 86_400_000;
+  writeFileSync(join(TMP, 'data/pipeline.json'), JSON.stringify({
+    scannedAt: '2026-12-18T00:00:00Z',
+    jobs: [
+      { url: 'a', title: 'Senior React Engineer', company: 'A', location: 'Bengaluru, India', combinedScore: 90, source: 'greenhouse', postedAt: 3 * day },
+      { url: 'b', title: 'Junior Data Analyst', company: 'B', location: 'Remote (Worldwide)', combinedScore: 62, source: 'himalayas', description: 'SQL and dbt', postedAt: 2 * day },
+      { url: 'c', title: 'Sales Manager', company: 'C', location: 'Berlin, Germany', combinedScore: 20, source: 'arbeitnow', postedAt: 1 * day },
+      { url: 'd', title: 'Blocked', company: 'D', location: 'India', combinedScore: 99, source: 'x', blocked: true },
+    ],
+  }));
+  const search = async (body) =>
+    (await fetch(`${BASE}/api/jobs/search`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+
+  const all = await search({});
+  assert.deepEqual(all.jobs.map((j) => j.url), ['a', 'b', 'c']);
+  assert.equal(all.total, 3);
+  assert.equal(all.scannedAt, '2026-12-18T00:00:00Z');
+  assert.equal(all.facets.histogram.reduce((x, y) => x + y, 0), 3);
+
+  assert.deepEqual((await search({ location: 'india' })).jobs.map((j) => j.url), ['a']);
+  const { locationPattern } = await import('../../engine/lib/job-search.mjs');
+  assert.equal(locationPattern('India').test('Indianapolis, IN'), false);
+  assert.equal(locationPattern('India').test('REMOTE (US or India)'), true);
+  assert.equal(locationPattern('United States').test('US-CA-Santa-Clara'), true);
+  assert.equal(locationPattern('United States').test('Austin, Texas'), false);
+  assert.equal(locationPattern('United Kingdom').test('London, UK'), true);
+  const { isEarlyCareer } = await import('../../engine/lib/job-search.mjs');
+  assert.equal(isEarlyCareer({ title: 'Senior Engineer, Internal Platform' }), false);
+  assert.equal(isEarlyCareer({ title: 'International Growth Manager' }), false);
+  assert.equal(isEarlyCareer({ title: 'Software Engineering Internship' }), true);
+  assert.equal(isEarlyCareer({ title: 'Data Intern' }), true);
+  assert.equal(locationPattern('c++ (city)').test('c++ (city)'), true);
+  assert.deepEqual((await search({ remoteOnly: true })).jobs.map((j) => j.url), ['b']);
+  assert.deepEqual((await search({ level: 'early' })).jobs.map((j) => j.url), ['b']);
+  assert.deepEqual((await search({ level: 'senior' })).jobs.map((j) => j.url), ['a']);
+  assert.deepEqual((await search({ topic: 'data' })).jobs.map((j) => j.url), ['b']);
+  assert.deepEqual((await search({ minFit: 60 })).jobs.map((j) => j.url), ['a', 'b']);
+  assert.deepEqual((await search({ sources: ['arbeitnow'] })).jobs.map((j) => j.url), ['c']);
+  assert.deepEqual((await search({ query: 'sales' })).jobs.map((j) => j.url), ['c']);
+  assert.deepEqual((await search({ sort: 'newest' })).jobs.map((j) => j.url), ['a', 'b', 'c']);
+  assert.deepEqual((await search({ sort: 'company', limit: 1, page: 2 })).jobs.map((j) => j.url), ['b']);
+
+  // Saved list and dismissed jobs come from the browser.
+  assert.deepEqual((await search({ only: ['c', 'a'] })).jobs.map((j) => j.url), ['a', 'c']);
+  const withHidden = await search({ hidden: ['a'] });
+  assert.deepEqual(withHidden.jobs.map((j) => j.url), ['b', 'c']);
+  assert.equal(withHidden.facets.hiddenCount, 1);
+  assert.equal((await search({ hidden: ['a'], showHidden: true })).total, 3);
 });
 
 test('PUT /api/resume saves, answers at once and rescores saved jobs', async () => {

@@ -35,12 +35,34 @@ export interface SalvoJob {
   isInternship?: boolean;
 }
 
+export interface JobSearch {
+  query?: string;
+  location?: string;
+  remoteOnly?: boolean;
+  level?: "any" | "early" | "senior";
+  topic?: string;
+  sources?: string[];
+  minFit?: number;
+  sort?: "fit" | "newest" | "company";
+  page?: number;
+  limit?: number;
+  /** Restrict to these job urls (the saved list). */
+  only?: string[];
+  hidden?: string[];
+  showHidden?: boolean;
+}
+
+export interface JobSearchResult {
+  jobs: SalvoJob[];
+  total: number;
+  scannedAt: string | null;
+  /** Counts over the whole feed (or saved list) before the filters, for the filter panel. */
+  facets: { sources: [string, number][]; histogram: number[]; hiddenCount: number };
+}
+
 export interface SalvoStats {
   total: number;
   stale: number;
-  title: number;
-  location: number;
-  experience: number;
   kept: number;
 }
 
@@ -251,12 +273,8 @@ export const salvoClient = {
     return { status: "offline" };
   },
 
-  async startScan(mode: "global" | "india" = "global") {
-    return safeFetch("/api/scan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode }),
-    });
+  async startScan() {
+    return safeFetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   },
 
   /**
@@ -337,6 +355,15 @@ export const salvoClient = {
     if (params.limit) query.set("limit", String(params.limit));
 
     return safeFetch(`/api/jobs?${query.toString()}`);
+  },
+
+  /** One page of the feed, filtered by the engine (a full scan is too big to filter in the browser). */
+  async searchJobs(body: JobSearch): Promise<JobSearchResult> {
+    return safeFetch("/api/jobs/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
   },
 
   async getJob(idOrUrl: string) {
