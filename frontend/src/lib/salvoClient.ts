@@ -116,6 +116,20 @@ export interface EngineHealth {
   timestamp?: string;
 }
 
+/** One tracker row, keyed by the Job Hunt tracker's column headers. */
+export type JobHuntRow = Record<string, string> & { "#": number };
+
+export interface JobHuntStatus {
+  initialized: boolean;
+  dir: string;
+  rows?: JobHuntRow[];
+  summary?: { total: number; applied: number; byPortal: Record<string, number>; byStatus: Record<string, number> };
+  cv?: { pdf: string | null; versions: number };
+  profileSaved?: boolean;
+  latestReport?: { name: string; text: string } | null;
+  setupLog?: string | null;
+}
+
 // ---------------------------------------------------------------------------
 // Error class
 // ---------------------------------------------------------------------------
@@ -363,6 +377,15 @@ export const salvoClient = {
 
   getExportUrl(format: "xlsx" | "csv") {
     return `${SALVO_API_URL}/api/applications?format=${format}`;
+  },
+
+  /** Job Hunt section (engine/lib/job-hunt.mjs status()). Read-only: the /job-hunt skill does the writing. */
+  async getJobHunt(): Promise<JobHuntStatus> {
+    return safeFetch("/api/job-hunt");
+  },
+
+  getJobHuntFileUrl(kind: "cv" | "tracker") {
+    return `${SALVO_API_URL}/api/job-hunt/${kind}`;
   },
 
   async getProfile() {

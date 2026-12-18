@@ -175,3 +175,19 @@ test('health poll rescores basic jobs once the backend answers', async () => {
   await waitForRescore();
   assert.equal(pipelineJobs()[0].scoreSource, 'fit');
 });
+
+test('GET /api/job-hunt reports the Job Hunt section and serves its tracker', async () => {
+  const before = await (await fetch(`${BASE}/api/job-hunt`)).json();
+  assert.equal(before.initialized, false);
+  assert.equal((await fetch(`${BASE}/api/job-hunt/tracker`)).status, 404);
+  const hunt = await import('../../engine/lib/job-hunt.mjs');
+  await hunt.init();
+  await hunt.addJob({ Portal: 'Indeed', Company: 'Acme', Role: 'SDE', 'Job link': 'https://example.com/j/9' });
+  const after = await (await fetch(`${BASE}/api/job-hunt`)).json();
+  assert.equal(after.summary.total, 1);
+  assert.equal(after.rows[0].Status, 'Shortlisted');
+  const xlsx = await fetch(`${BASE}/api/job-hunt/tracker`);
+  assert.equal(xlsx.status, 200);
+  assert.match(xlsx.headers.get('content-disposition'), /Job Applications Tracker\.xlsx/);
+  assert.equal((await fetch(`${BASE}/api/job-hunt/cv`)).status, 404);
+});

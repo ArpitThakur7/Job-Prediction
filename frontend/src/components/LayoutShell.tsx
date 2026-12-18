@@ -14,6 +14,7 @@ import {
   Menu,
   ScanSearch,
   Settings,
+  Target,
   UserRound,
   X,
   type LucideIcon,
@@ -31,6 +32,10 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { name: "Job feed", href: "/jobs", icon: Briefcase },
       { name: "Tracker", href: "/applications", icon: LayoutList },
     ],
+  },
+  {
+    label: "Job Hunt",
+    items: [{ name: "Job Hunt", href: "/job-hunt", icon: Target, desc: "CV, shortlist and applications Claude runs for you" }],
   },
   {
     label: "Your resume",
@@ -58,12 +63,13 @@ const mobilePrimary: NavItem[] = [
   { name: "Resume", href: "/resume", icon: FileText },
 ];
 
-const mobileMore: NavItem[] = [...navGroups[1].items.slice(1), ...navGroups[2].items, ...footerNav];
+const mobileMore: NavItem[] = [...navGroups[1].items, ...navGroups[2].items.slice(1), ...navGroups[3].items, ...footerNav];
 
 const pageTitles: Record<string, string> = {
   "/jobs": "Job feed",
   "/job-board": "Job feed",
   "/applications": "Application tracker",
+  "/job-hunt": "Job Hunt",
   "/resume": "Resume studio",
   "/analyzer": "Resume check",
   "/parser": "Job post reader",
