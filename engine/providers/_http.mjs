@@ -20,6 +20,8 @@ async function request(url, opts = {}) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
+      method: opts.method,
+      body: opts.body,
       signal: controller.signal,
       redirect: opts.redirect ?? 'follow',
       headers: {
@@ -30,8 +32,11 @@ async function request(url, opts = {}) {
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      const err = new Error(`HTTP ${res.status} for ${url}`);
+      // A bot-check page (Cloudflare challenge) is a refusal, not a rate limit: don't retry it.
+      const challenge = res.headers.get('cf-mitigated') === 'challenge';
+      const err = new Error(`HTTP ${res.status}${challenge ? ' (site bot check, skipped)' : ''} for ${url}`);
       err.status = res.status;
+      err.challenge = challenge;
       err.body = body.slice(0, 500);
       err.retryAfter = res.headers.get('retry-after');
       throw err;
@@ -53,6 +58,7 @@ export async function fetchText(url, opts = {}) {
 }
 
 function isRetryable(err) {
+  if (err?.challenge) return false;
   if (err?.name === 'AbortError') return true;
   const s = err?.status;
   if (s === 429) return true;
@@ -102,6 +108,28 @@ export function toEpochMs(value) {
   if (!value) return undefined;
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+// HTML (or HTML-escaped HTML, as Arbeitnow and RSS feeds send it) -> plain text.
+export function stripHtml(raw) {
+  if (typeof raw !== 'string') return '';
+  const decode = (s) =>
+    s
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#0?39;|&apos;/g, "'")
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&');
+  return decode(decode(raw).replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Keeps API keys that ride in a URL out of error messages and scan logs.
+export function redact(err, ...secrets) {
+  for (const s of secrets) if (s) err.message = err.message.split(s).join('***');
+  return err;
 }
 
 export function safeEncodeURIComponent(value) {

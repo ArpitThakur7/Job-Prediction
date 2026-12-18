@@ -34,6 +34,42 @@ job_boards:
   - name: Unstop (India)
     provider: unstop
 
+  # --- Remote boards, no key needed. Their terms ask for a link back to the
+  # source and for applicants to land on the original job URL; we keep both.
+  - name: Himalayas
+    provider: himalayas
+    query: software engineer   # optional; also `country: IN` (keeps worldwide roles)
+
+  - name: Jobicy
+    provider: jobicy
+    query: developer           # Jobicy tag; optional `geo: europe`
+
+  - name: Arbeitnow
+    provider: arbeitnow        # Europe + remote; `remote_only: true` to narrow
+
+  - name: We Work Remotely
+    provider: weworkremotely
+    category: remote-full-stack-programming-jobs   # omit for the all-jobs feed
+
+  - name: We Work Remotely (Back-End)
+    provider: weworkremotely
+    category: remote-back-end-programming-jobs
+
+  # --- Worldwide aggregators, free key needed. Add the keys to engine/.env,
+  # then uncomment. Adzuna countries: in, gb, us, de, fr, nl, ca, au, sg, ...
+  # - name: Adzuna India
+  #   provider: adzuna
+  #   country: in
+  #   query: software engineer
+  # - name: Adzuna UK
+  #   provider: adzuna
+  #   country: gb
+  #   query: software engineer
+  # - name: Jooble
+  #   provider: jooble
+  #   query: software engineer
+  #   location: India
+
 tracked_companies:
   # --- Ashby (YC-heavy) ---
   - name: Linear
@@ -328,3 +364,37 @@ tracked_companies:
     careers_url: https://boards.greenhouse.io/twitch
   - name: Zscaler
     careers_url: https://boards.greenhouse.io/zscaler
+
+  # --- SmartRecruiters (big in Europe) ---
+  - name: Bosch
+    careers_url: https://jobs.smartrecruiters.com/BoschGroup
+  - name: Ubisoft
+    careers_url: https://jobs.smartrecruiters.com/Ubisoft2
+  - name: Experian
+    careers_url: https://jobs.smartrecruiters.com/Experian
+
+  # --- Recruitee ---
+  - name: bunq
+    careers_url: https://bunq.recruitee.com
+
+  # --- Workable ---
+  - name: Hugging Face
+    careers_url: https://apply.workable.com/huggingface
+
+  # --- Workday (large enterprises). `query` narrows lists of thousands. ---
+  # Many Workday sites put a Cloudflare bot check in front of scripted requests;
+  # those show up in the scan as "site bot check, skipped". Check them by hand:
+  # NVIDIA  https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite
+  # Intel   https://intel.wd1.myworkdayjobs.com/External
+  # Cisco   https://cisco.wd5.myworkdayjobs.com/Cisco_Careers
+  # Mastercard https://mastercard.wd1.myworkdayjobs.com/CorporateCareers
+  # PayPal  https://paypal.wd1.myworkdayjobs.com/jobs
+  - name: Salesforce
+    careers_url: https://salesforce.wd12.myworkdayjobs.com/External_Career_Site
+    query: software engineer
+  - name: Adobe
+    careers_url: https://adobe.wd5.myworkdayjobs.com/external_experienced
+    query: software engineer
+  - name: Workday
+    careers_url: https://workday.wd5.myworkdayjobs.com/Workday
+    query: software engineer

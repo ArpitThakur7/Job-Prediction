@@ -43,3 +43,73 @@ test('dedupe removes duplicate URLs while retaining richest description', () => 
   const j1 = deduped.find((j) => j.url === 'https://job.test/1');
   assert.equal(j1.description, 'detailed description with requirements and benefits');
 });
+
+test('new providers are registered and resolve from their careers URLs', async () => {
+  const providers = await loadProviders();
+  for (const id of ['himalayas', 'jobicy', 'arbeitnow', 'weworkremotely', 'smartrecruiters', 'recruitee', 'workable', 'workday', 'adzuna', 'jooble']) {
+    assert.ok(providers.has(id), `Missing provider: ${id}`);
+  }
+  const cases = [
+    ['https://jobs.smartrecruiters.com/BoschGroup', 'smartrecruiters'],
+    ['https://bunq.recruitee.com', 'recruitee'],
+    ['https://apply.workable.com/huggingface', 'workable'],
+    ['https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite', 'workday'],
+  ];
+  for (const [careers_url, id] of cases) {
+    const r = await resolveProvider({ name: 'X', careers_url });
+    assert.equal(r?.provider?.id, id, careers_url);
+  }
+  const wd = await resolveProvider({ name: 'X', careers_url: 'https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite' });
+  assert.equal(wd.url, 'https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs');
+  // A look-alike host must not be claimed.
+  assert.equal(await resolveProvider({ name: 'X', careers_url: 'https://evil.com/nvidia.wd5.myworkdayjobs.com/x' }), null);
+});
+
+test('workday helpers parse posted dates and multi-site locations', async () => {
+  const { postedOnToMs, workdayLocation } = await import('../../engine/providers/workday.mjs');
+  const now = 1_000_000_000_000;
+  assert.equal(postedOnToMs('Posted Today', now), now);
+  assert.equal(postedOnToMs('Posted Yesterday', now), now - 86_400_000);
+  assert.equal(postedOnToMs('Posted 30+ Days Ago', now), now - 30 * 86_400_000);
+  assert.equal(postedOnToMs('soon', now), undefined);
+  assert.equal(workdayLocation({ locationsText: 'India, Bengaluru' }), 'India, Bengaluru');
+  assert.equal(
+    workdayLocation({ locationsText: '2 Locations', externalPath: '/job/US-CA-Santa-Clara/SWE_JR1' }),
+    'US CA Santa Clara (+ more, 2 Locations)',
+  );
+});
+
+test('We Work Remotely RSS parses company, title and escaped HTML', async () => {
+  const { parseFeed } = await import('../../engine/providers/weworkremotely.mjs');
+  const xml = `<rss><channel><item>
+    <title>Acme &amp; Co: Senior Backend Engineer</title>
+    <region>Anywhere in the World</region>
+    <description>&lt;p&gt;Build &amp;amp; ship APIs&lt;/p&gt;</description>
+    <pubDate>Thu, 19 Nov 2026 16:12:15 +0000</pubDate>
+    <guid>https://weworkremotely.com/remote-jobs/acme-senior-backend</guid>
+  </item><item><title>No link</title><guid>https://evil.example/x</guid></item></channel></rss>`;
+  const jobs = parseFeed(xml);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].company, 'Acme & Co');
+  assert.equal(jobs[0].title, 'Senior Backend Engineer');
+  assert.equal(jobs[0].description, 'Build & ship APIs');
+  assert.equal(jobs[0].location, 'Remote (Anywhere in the World)');
+  assert.ok(jobs[0].postedAt > 0);
+});
+
+test('keyed providers fail clearly without keys and never leak them', async () => {
+  const { redact } = await import('../../engine/providers/_http.mjs');
+  const err = redact(new Error('HTTP 401 for https://api.adzuna.com/x?app_id=ID1&app_key=SECRET'), 'ID1', 'SECRET');
+  assert.ok(!err.message.includes('SECRET') && !err.message.includes('ID1'));
+
+  const providers = await loadProviders();
+  const saved = { ...process.env };
+  delete process.env.ADZUNA_APP_ID;
+  delete process.env.JOOBLE_API_KEY;
+  try {
+    await assert.rejects(providers.get('adzuna').fetch({ name: 'A', provider: 'adzuna' }), /ADZUNA_APP_ID/);
+    await assert.rejects(providers.get('jooble').fetch({ name: 'J', provider: 'jooble' }), /JOOBLE_API_KEY/);
+  } finally {
+    Object.assign(process.env, saved);
+  }
+});
