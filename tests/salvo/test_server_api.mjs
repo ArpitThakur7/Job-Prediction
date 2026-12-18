@@ -134,18 +134,21 @@ test('GET and POST /api/scoring reads and updates scoring config', async () => {
 
 
 
-test('scan with no config/profile.yaml returns 409 PROFILE_MISSING', async () => {
+test('scan runs without config/profile.yaml: no preferences asked up front', async () => {
   const profile = join(TMP, 'config/profile.yaml');
-  const saved = readFileSync(profile);
+  const boards = join(TMP, 'config/boards.yaml');
+  const saved = { profile: readFileSync(profile), boards: readFileSync(boards) };
   rmSync(profile);
+  rmSync(join(TMP, 'data/pipeline.json'), { force: true });
+  writeFileSync(boards, 'job_boards: []\ntracked_companies: []\n'); // no sources, so no network
   try {
     const res = await fetch(`${BASE}/api/scan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    assert.equal(res.status, 409);
-    const data = await res.json();
-    assert.equal(data.code, 'PROFILE_MISSING');
-    assert.match(data.error, /Settings/);
+    assert.equal(res.status, 202);
+    for (let i = 0; i < 100 && !existsSync(join(TMP, 'data/pipeline.json')); i++) await sleep(20);
+    assert.deepEqual(pipelineJobs(), []);
   } finally {
-    writeFileSync(profile, saved);
+    writeFileSync(profile, saved.profile);
+    writeFileSync(boards, saved.boards);
   }
 });
 

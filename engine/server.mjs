@@ -115,9 +115,6 @@ async function handleHealth(res) {
 }
 
 async function handleScan(req, res) {
-  if (!existsSync(join(ROOT, 'config/profile.yaml'))) {
-    return sendJson(res, 409, { error: 'Set up your job preferences in Settings first', code: 'PROFILE_MISSING' });
-  }
   // Scan deduplication: reject if a scan is already running
   if (activeScanId) {
     const existing = activeScans.get(activeScanId);
@@ -151,7 +148,9 @@ async function handleScan(req, res) {
   // Run scan in background
   (async () => {
     try {
-      const [profile, boards] = await Promise.all([loadProfile(), loadBoards()]);
+      // Preferences are optional: without config/profile.yaml every job is kept and the user filters afterwards.
+      const hasProfile = existsSync(join(ROOT, 'config/profile.yaml'));
+      const [profile, boards] = await Promise.all([hasProfile ? loadProfile() : null, loadBoards()]);
       const entries = [...(boards.job_boards || []), ...(boards.tracked_companies || [])];
 
       const broadcast = (data) => {
@@ -190,7 +189,9 @@ async function handleScan(req, res) {
 
       broadcast({ type: 'filtering', rawCount: allJobs.length });
       const { jobs: deduped } = await fetchAllJobs(boards, { log: false });
-      const { jobs: filtered, stats } = applyFilters(deduped, profile);
+      const { jobs: filtered, stats } = profile
+        ? applyFilters(deduped, profile)
+        : { jobs: deduped, stats: { total: deduped.length, kept: deduped.length } };
 
       // Fit score from the backend (basic rule score if it is offline or has no resume)
       const { jobs: scoredJobs } = await scoreJobs(filtered, profile);
