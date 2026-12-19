@@ -1,4 +1,4 @@
 thresholds:
-  apply_min: 65
-  high_confidence: 80
+  apply_min: 60
+  high_confidence: 75
   max_per_company: 3

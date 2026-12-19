@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const TMP = mkdtempSync(join(tmpdir(), 'salvo-scoring-'));
 mkdirSync(join(TMP, 'data/resume'), { recursive: true });
 mkdirSync(join(TMP, 'config'), { recursive: true });
-writeFileSync(join(TMP, 'config/scoring.yaml'), 'thresholds:\n  apply_min: 65\n  high_confidence: 80\n');
+writeFileSync(join(TMP, 'config/scoring.yaml'), 'thresholds:\n  apply_min: 60\n  high_confidence: 75\n');
 process.env.SALVO_ROOT = TMP;
 
 const { scoreDeterministic, scoreJobs, rescoreSavedJobs, getRescoreStatus } = await import('../../engine/lib/scoring.mjs');
@@ -71,6 +71,15 @@ test('scoreJobs uses the backend fit score when it answers', async () => {
     assert.equal(j.resumeHash, 'abc');
     assert.equal(j.verdict, 'Strong Match');
   });
+});
+
+test('verdict cut-offs match the UI bands: 75 Strong, 60 Match', async () => {
+  for (const [score, verdict] of [[75, 'Strong Match'], [74, 'Match'], [60, 'Match'], [59, 'Moderate Match']]) {
+    await withFetch(async (url, init) => fitResponse(JSON.parse(init.body).jobs, 'abc', score), async () => {
+      const { jobs } = await scoreJobs([JOB], mockProfile, { apiBaseUrl: 'http://x' });
+      assert.equal(jobs[0].verdict, verdict, `score ${score}`);
+    });
+  }
 });
 
 test('scoreJobs falls back to the basic rule score when the backend is down or has no resume', async () => {

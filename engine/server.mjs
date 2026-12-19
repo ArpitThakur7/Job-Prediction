@@ -520,7 +520,7 @@ async function handleScoring(req, res) {
   const scoringPath = join(ROOT, 'config/scoring.yaml');
   if (req.method === 'GET') {
     const scoring = await loadYaml('config/scoring.yaml').catch(() => ({
-      thresholds: { apply_min: 65, high_confidence: 80, max_per_company: 3 },
+      thresholds: { apply_min: 60, high_confidence: 75, max_per_company: 3 },
     }));
     return sendJson(res, 200, { scoring });
   }

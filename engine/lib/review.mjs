@@ -71,7 +71,7 @@ export function normalizeReview(parsed, factBank, hash) {
     .slice(0, 5);
   const gaps = (Array.isArray(parsed?.gaps) ? parsed.gaps : []).filter((g) => typeof g === 'string' && g.trim()).slice(0, 5);
   const score = Math.max(0, Math.min(100, Math.round(Number(parsed?.score) || 0)));
-  const verdict = VERDICTS.includes(parsed?.verdict) ? parsed.verdict : score >= 70 ? 'Apply' : score >= 50 ? 'Maybe' : 'Skip';
+  const verdict = VERDICTS.includes(parsed?.verdict) ? parsed.verdict : score >= 60 ? 'Apply' : score >= 50 ? 'Maybe' : 'Skip';
   return { score, verdict, fits, gaps, reviewedAt: new Date().toISOString(), resumeHash: hash, cached: false };
 }
 

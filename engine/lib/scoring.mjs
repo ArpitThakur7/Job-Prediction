@@ -7,7 +7,8 @@ import { XlsxStore } from './store/xlsx-store.mjs';
 
 export const API_BASE_URL = process.env.ML_API_URL || 'http://127.0.0.1:8000';
 const BATCH = 100;
-const DEFAULT_THRESHOLDS = { apply_min: 65, high_confidence: 80 };
+// Same cut-offs as the UI bands (frontend/src/lib/jobScore.ts): Strong 75+, Match 60+.
+const DEFAULT_THRESHOLDS = { apply_min: 60, high_confidence: 75 };
 export const PIPELINE_FILES = ['data/pipeline.json', 'data/pipeline-india.json'];
 const SCORE_FIELDS = ['combinedScore', 'scoreSource', 'scoreParts', 'matchedSkills', 'missingSkills', 'resumeHash', 'verdict'];
 
@@ -26,8 +27,8 @@ export function scoreDeterministic(job, profile) {
 }
 
 function verdictFor(score, t) {
-  if (score >= (t.high_confidence ?? 80)) return 'Strong Match';
-  if (score >= (t.apply_min ?? 65)) return 'Match';
+  if (score >= (t.high_confidence ?? 75)) return 'Strong Match';
+  if (score >= (t.apply_min ?? 60)) return 'Match';
   return 'Moderate Match';
 }
 
@@ -48,8 +49,8 @@ async function fetchFitScores(jobs, apiBaseUrl) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ jobs: batch }),
-        // The first call loads MiniLM; later calls are fast.
-        signal: AbortSignal.timeout(60_000),
+        // Rules only (no model to load); 15 s covers a 100-job batch on a slow machine.
+        signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) return null;
       const body = await res.json();
