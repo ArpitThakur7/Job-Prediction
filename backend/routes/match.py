@@ -106,8 +106,11 @@ class ScoreJobsRequest(BaseModel):
 
 
 @router.post("/match/score-jobs", response_model=Dict[str, Any])
-async def post_score_jobs(payload: ScoreJobsRequest) -> Dict[str, Any]:
-    """POST /match/score-jobs — batch fit scores (max 500), results in request order."""
+def post_score_jobs(payload: ScoreJobsRequest) -> Dict[str, Any]:
+    """POST /match/score-jobs — batch fit scores (max 500), results in request order.
+
+    Plain def: FastAPI runs it in a worker thread, so CPU-bound scoring never blocks /health.
+    """
     try:
         h, fits = score_jobs_for_master_resume([j.model_dump() for j in payload.jobs])
     except ResumeMissing:

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, rename, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { scoreJob } from './filter.mjs';
 import { ROOT, loadProfile, loadYaml } from './config.mjs';
@@ -99,12 +99,26 @@ export async function scoreJobs(jobs, profile, { apiBaseUrl = API_BASE_URL, thre
   return { jobs: scored, resumeHash: fit?.resumeHash ?? null };
 }
 
+let tmpSeq = 0;
+
 /** Write JSON via a temp file and rename, so readers never see a half-written file. */
 export async function writeJsonAtomic(path, data) {
   await mkdir(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
+  // One temp file per call: a scan and a rescore writing the same file must not share one.
+  const tmp = `${path}.${process.pid}.${++tmpSeq}.tmp`;
   await writeFile(tmp, JSON.stringify(data, null, 2));
-  await rename(tmp, path);
+  // Windows refuses to replace a file while anyone reads it (EPERM/EBUSY); reads are short, so wait.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(tmp, path);
+    } catch (err) {
+      if (attempt >= 50 || !['EPERM', 'EBUSY', 'EACCES'].includes(err.code)) {
+        await rm(tmp, { force: true });
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -130,6 +144,12 @@ export function rescoreSavedJobs({ reason = 'manual', apiBaseUrl = API_BASE_URL 
     .catch((err) => console.error(`[Salvo Engine] rescore (${reason}) failed:`, err.message))
     .finally(() => { if (gen === state.gen) state.running = false; });
   return chain;
+}
+
+/** Stop a running rescore before it writes: a scan is about to replace the saved jobs. */
+export function cancelRescore() {
+  state.gen++;
+  state.running = false;
 }
 
 async function readPipeline(path) {
@@ -177,28 +197,33 @@ async function runRescore(gen, apiBaseUrl) {
 }
 
 let lastBackendPing = 0;
+let backendSeenUp = false;
 
 /**
- * Called on the engine health poll: if saved jobs carry a basic score, a master resume
- * exists and the backend answers, rescore them. Fire and forget.
+ * Called on the engine health poll: the first time the backend answers, and again each time
+ * it comes back after being down, rescore saved jobs that carry a basic score. Fire and forget.
+ * Not on every poll: a rescore that fails leaves basic scores, and retrying it every 30 s
+ * buried the backend in queued requests.
  */
 export async function rescoreBasicJobsIfBackendBack({ apiBaseUrl = API_BASE_URL } = {}) {
-  if (state.running || !existsSync(join(ROOT, 'data/resume/resume.md'))) return false;
-  // shortcut: reads the pipeline files on each poll; cache by mtime if they grow large
+  if (state.running || Date.now() - lastBackendPing < 30_000 || !existsSync(join(ROOT, 'data/resume/resume.md'))) return false;
+  lastBackendPing = Date.now();
+  try {
+    const res = await fetch(`${apiBaseUrl}/health`, { signal: AbortSignal.timeout(2000) });
+    if (!res.ok) throw new Error(`health ${res.status}`);
+  } catch {
+    backendSeenUp = false;
+    return false;
+  }
+  if (backendSeenUp) return false;
+  backendSeenUp = true;
   let hasBasic = false;
   for (const f of PIPELINE_FILES) {
     const p = join(ROOT, f);
     if (!existsSync(p)) continue;
     if (((await readPipeline(p)).jobs || []).some((j) => j && j.scoreSource !== 'fit')) { hasBasic = true; break; }
   }
-  if (!hasBasic || Date.now() - lastBackendPing < 30_000) return false;
-  lastBackendPing = Date.now();
-  try {
-    const res = await fetch(`${apiBaseUrl}/health`, { signal: AbortSignal.timeout(2000) });
-    if (!res.ok) return false;
-  } catch {
-    return false;
-  }
+  if (!hasBasic) return false;
   rescoreSavedJobs({ reason: 'backend-back', apiBaseUrl });
   return true;
 }

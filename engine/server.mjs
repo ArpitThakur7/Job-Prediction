@@ -9,7 +9,7 @@ import { XlsxStore } from './lib/store/xlsx-store.mjs';
 import { loadProviders, resolveProvider } from './providers/_registry.mjs';
 import { dedupe, isFresh, scoreJob } from './lib/filter.mjs';
 import { searchJobs } from './lib/job-search.mjs';
-import { getRescoreStatus, rescoreBasicJobsIfBackendBack, rescoreSavedJobs, scoreJobs, writeJsonAtomic } from './lib/scoring.mjs';
+import { cancelRescore, getRescoreStatus, rescoreBasicJobsIfBackendBack, rescoreSavedJobs, scoreJobs, writeJsonAtomic } from './lib/scoring.mjs';
 import { buildSystemPrompt, finalizeTailoredJob, tailorForJob } from './tailor.mjs';
 import { getCachedReview, readMasterResume, resumeHash, reviewJob } from './lib/review.mjs';
 import { chromium } from 'playwright';
@@ -99,7 +99,8 @@ async function handleHealth(res) {
   } catch {}
 
   const providers = await loadProviders();
-  rescoreBasicJobsIfBackendBack().catch((err) => console.error('[Salvo Engine] basic-score check failed:', err.message));
+  // Not during a scan: it scores and saves every job itself, and both would queue on the backend.
+  if (!activeScanId) rescoreBasicJobsIfBackendBack().catch((err) => console.error('[Salvo Engine] basic-score check failed:', err.message));
 
   sendJson(res, 200, {
     status: 'online',
@@ -131,6 +132,7 @@ async function handleScan(req, res) {
   const body = await readJsonBody(req);
   const mode = body.mode === 'india' ? 'india' : 'global';
   const scanId = `scan_${Date.now()}_${++scanCounter}`;
+  cancelRescore(); // the scan rescores and rewrites the saved jobs itself
   activeScanId = scanId;
 
   const scanState = {
@@ -215,6 +217,7 @@ async function handleScan(req, res) {
         try { client.end(); } catch {}
       }
     } catch (err) {
+      console.error(`[Salvo Engine] scan ${scanId} failed:`, err);
       scanState.status = 'failed';
       scanState.error = err.message;
       activeScanId = null;
@@ -240,7 +243,7 @@ function handleScanStream(req, res, scanId) {
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive',
   });
-  res.write(`data: ${JSON.stringify({ type: 'connected', scanId, status: scan.status })}\n\n`);
+  res.write(`data: ${JSON.stringify({ type: 'connected', scanId, status: scan.status, error: scan.error })}\n\n`);
   scan.clients.add(res);
 
   req.on('close', () => scan.clients.delete(res));
