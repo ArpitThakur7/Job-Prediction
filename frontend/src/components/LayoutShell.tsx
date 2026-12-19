@@ -52,7 +52,7 @@ const mobilePrimary: NavItem[] = [
   { name: "Resume", href: "/resume", icon: FileText },
 ];
 
-const mobileMore: NavItem[] = [...navGroups[1].items.slice(1), ...navGroups[2].items, ...footerNav];
+const mobileMore: NavItem[] = [...navGroups[1].items.slice(1), ...footerNav];
 
 const pageTitles: Record<string, string> = {
   "/jobs": "Job feed",
