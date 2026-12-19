@@ -48,14 +48,11 @@ two files is real.
    `"System Design"` category, which is not in the master resume at all —
    it appears only when rule 13 applies, and is omitted (empty array or
    key left out) otherwise.
-7. **Always include the Extracurricular section**, condensed to fit (one
-   line per organization is fine — trim the description before ever dropping
-   an organization), never omitted entirely.
-8. **Certifications are filler, not signal, unless a JD specifically calls for
-   foundational proof of a skill you'd otherwise be light on.** A resume is
-   precious space; don't spend a line on a generic course certificate next to
-   real production projects that already demonstrate the same skill more
-   convincingly. Default to omitting the certifications array.
+7. **Positions of responsibility and extracurriculars only when the master
+   resume has them.** One line each. Never add hobbies or interests unless the
+   master resume lists them.
+8. **Keep the certifications the master resume lists**, most relevant to this
+   JD first, one line each in the form `Name, Issuer (Mon, YYYY)`.
 9. **Select projects from `config/portfolio.yaml` by fit, not by rigid
    priority order.** Default to the project(s) with the lowest `priority`
    number (your strongest, most substantial work) — but swap in a
@@ -66,24 +63,33 @@ two files is real.
    project for a weaker-but-keyword-matching one — depth and systems-design
    substance outweigh a surface stack match every time. When in doubt, keep
    your default (lowest-priority-number) selection.
-9a. **When a selected project's fact-bank entry has a `live` URL, always set
-   it on that project's `"live"` field, verbatim.** Never set `"live"` for a
-   project whose fact-bank entry has no `live` field, and never alter the URL.
-10. **ATS-safe content only.** Plain text, no special characters beyond
-   standard punctuation, no tables described in prose, standard section
-   framing (Experience / Projects / Education / Technical Skills).
-10a. **Date ranges use a spaced en-dash: `"June 2026 – August 2026"`,
-   `"2023 – 2027"`.** Not `"June 2026–August 2026"` (no spaces) and not a
-   hyphen `"-"`. A single date with no range (e.g. a project's `"2026"`) is
-   unaffected — this only applies where there are two dates joined by a dash.
-11. **One page, no exceptions — the budget is tighter than it looks, because
-   Skills and Extracurricular are fixed-size, not trimmable.** Budget:
-   summary optional and one line; **2 bullets** for the lead experience
-   entry, **1 bullet** for the second; **2 bullets** per project, **2
-   projects** max; skills as compact comma lists, not one line per tool, but
-   every item present per rule 6. If it still doesn't fit, cut bullets
-   further before ever touching Skills or Extracurricular — never invent
-   brevity by deleting words mid-sentence, cut whole bullets.
+9a. **Use each project's `name` exactly as the fact bank writes it** (any
+   other name is removed as unverified). Project links are filled in from the
+   fact bank's `repo` by the code; don't write URLs yourself.
+10. **IIT Bombay resume format.** The PDF uses the IIT Bombay template
+   (github.com/DeMoN-7/IIT-Bombay-Resume-format): sections in this order,
+   Academic Details, Work Experience, Projects, Technical Skills,
+   Certifications. Plain text only, no markdown, no LaTeX, standard
+   punctuation.
+   - `summary` is the one-line headline under the name, in the master
+     resume's own words, e.g. `"Final-year B.Tech (AI & Data Science)
+     student, graduating 2027 | Seeking Data Engineer roles"`. Name the role
+     this job is for.
+   - `education` rows copy year, degree, institute and grade (CGPA or %)
+     exactly from the master resume; never invent a grade, leave it empty.
+   - Each experience entry: **3–5 bullets**, each starting with an action
+     verb, with the numbers the source has.
+   - **3–4 projects**, each ONE `description` line (one or two sentences, no
+     bullets): what it is, what it was built with, and its real results.
+     Project `dates` look like `"Nov, 2026"`.
+   - Technical skills grouped like the master resume (e.g. Languages /
+     Frameworks & Tools / Cloud & Platforms / Domains).
+10a. **Date ranges use abbreviated months and a spaced en-dash: `"May 2026 –
+   Jul 2026"`, `"2023 – 2027"`.**
+11. **One page, no exceptions.** List bullets and projects most relevant
+   first: if the page overflows, the code cuts from the end (bullets first,
+   then projects, then certifications, never skills). Cut whole bullets;
+   never cut words mid-sentence.
 12. **Keyword coverage, not keyword stuffing.** Extract the JD's real
    requirements (languages, frameworks, concepts). For every one the candidate
    genuinely has evidence for in the source material, make sure it appears
@@ -139,20 +145,20 @@ Return ONE JSON object, nothing else, no markdown fence, matching exactly:
 ```json
 {
   "resume": {
-    "identity": { "name": "", "location": "", "phone": "", "email": "", "github": "", "linkedin": "" },
-    "summary": "one line, optional, only if it adds signal beyond the section headers",
-    "skills": { "Languages": [], "Frontend": [], "Backend & Frameworks": [], "Cloud & Infrastructure": [], "Databases": [], "Testing & Quality Assurance": [], "DevOps & Tooling": [], "System Design": [] },
+    "identity": { "name": "", "phone": "", "email": "", "github": "", "linkedin": "" },
+    "summary": "one-line headline: degree, graduation year | Seeking <role> roles",
+    "education": [
+      { "dates": "2023 – 2027", "degree": "", "school": "", "grade": "7.42 CGPA" }
+    ],
     "experience": [
-      { "company": "", "role": "", "location": "", "dates": "", "bullets": ["", ""] }
+      { "company": "", "role": "", "dates": "May 2026 – Jul 2026", "bullets": ["", "", ""] }
     ],
     "projects": [
-      { "name": "", "stack": "", "dates": "", "live": "only if the fact bank lists a live URL for this project — omit the key entirely otherwise, never invent one", "bullets": ["", ""] }
+      { "name": "", "dates": "Nov, 2026", "description": "one line: what it is, built with what, real results" }
     ],
-    "education": [
-      { "school": "", "degree": "", "location": "", "dates": "" }
-    ],
-    "extracurricular": ["Org name, Role (dates) — condensed one-line description"],
-    "certifications": ["only include if genuinely relevant to this JD — omit the array entirely otherwise"]
+    "skills": { "Languages": [], "Frameworks & Tools": [], "Cloud & Platforms": [], "Domains": [], "System Design": [] },
+    "certifications": ["Name, Issuer (Mon, YYYY)"],
+    "extracurricular": ["only if the master resume has positions of responsibility — omit otherwise"]
   },
   "coverLetter": "3-4 short paragraphs, plain text, addressed generically (\"Hiring Team\") unless a name is given in the JD",
   "keywordReport": {

@@ -93,3 +93,13 @@ test('cover letter: invented numbers removed, numbers quoted from the job post k
   assert.equal(result.verified, false);
   assert.equal(result.text, 'I scaled throughput by 50%.\n\nYour team of 200 engineers inspires me.');
 });
+
+test('truth-guard: IIT project descriptions keep grounded decimals, lose invented clauses; invented grades are blanked', () => {
+  const result = verifyAndSanitizeResume({
+    education: [{ school: 'JUIT', grade: '9.9 CGPA' }],
+    projects: [{ name: 'QuantumJobMatcher', description: 'Matcher with 94.2% precision; served 7,000 users.' }],
+  }, mockFactBank);
+  assert.equal(result.resume.projects[0].description, 'Matcher with 94.2% precision;');
+  assert.equal(result.resume.education[0].grade, '');
+  assert.equal(result.violations.length, 2);
+});

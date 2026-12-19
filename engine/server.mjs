@@ -148,9 +148,11 @@ async function handleScan(req, res) {
   // Run scan in background
   (async () => {
     try {
-      // Preferences are optional: without them every job is kept and the feed's filters narrow it.
+      // Preferences are optional: without a `target` in config/profile.yaml every job is kept and the user
+      // filters afterwards. A profile with only `identity` (contact details for tailoring) sets no preferences.
       const hasProfile = existsSync(join(ROOT, 'config/profile.yaml'));
-      const [profile, boards] = await Promise.all([hasProfile ? loadProfile() : null, loadBoards()]);
+      const [loaded, boards] = await Promise.all([hasProfile ? loadProfile() : null, loadBoards()]);
+      const profile = loaded?.target ? loaded : null;
       const entries = [...(boards.job_boards || []), ...(boards.tracked_companies || [])];
 
       const broadcast = (data) => {
