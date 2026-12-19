@@ -57,8 +57,9 @@ function unverifiedNumber(text, factBank) {
   return extractNumbers(text).find((num) => !factBank.trustedNumbers.has(num) && !['0', '1', '2'].includes(num));
 }
 
+// Clauses end at . ! ? or ; but not at a decimal point ("0.972" stays whole).
 function splitSentences(text) {
-  return String(text || '').match(/[^.!?\n]+[.!?]*\s*|\n+/g) || [];
+  return String(text || '').match(/(?:[^.!?;\n]|\.(?=\d))+[.!?;]*\s*|\n+/g) || [];
 }
 
 /** Drop sentences that contain a number the fact bank can't back up. */
@@ -102,6 +103,15 @@ export function verifyAndSanitizeResume(tailoredResume, factBank) {
     sanitized.summary = stripUnverifiedSentences(sanitized.summary, factBank, 'summary', violations);
   }
 
+  // Grades (CGPA, percentages) are copied, never invented.
+  for (const ed of sanitized.education || []) {
+    const num = ed.grade && unverifiedNumber(ed.grade, factBank);
+    if (num) {
+      violations.push(`Unverified grade "${ed.grade}" removed.`);
+      ed.grade = '';
+    }
+  }
+
   // 3. Skills: a skill must appear as a whole word somewhere in the fact bank.
   if (sanitized.skills && typeof sanitized.skills === 'object') {
     for (const [category, items] of Object.entries(sanitized.skills)) {
@@ -126,6 +136,7 @@ export function verifyAndSanitizeResume(tailoredResume, factBank) {
         return false;
       }
 
+      if (proj.description) proj.description = stripUnverifiedSentences(proj.description, factBank, 'project', violations);
       if (Array.isArray(proj.bullets)) {
         proj.bullets = proj.bullets.filter((b) => {
           const num = unverifiedNumber(b, factBank);

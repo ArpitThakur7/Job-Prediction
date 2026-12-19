@@ -142,7 +142,8 @@ async function runRescore(gen, apiBaseUrl) {
   const jobs = [...byUrl.values()];
   Object.assign(state, { done: 0, total: jobs.length });
 
-  const profile = await loadProfile().catch(() => null);
+  // Same rule as the scan: only a profile with `target` holds preferences.
+  const profile = await loadProfile().then((p) => (p?.target ? p : null)).catch(() => null);
   const thresholds = (await loadYaml('config/scoring.yaml').catch(() => null))?.thresholds;
   const scored = new Map();
   let resumeHash = null;

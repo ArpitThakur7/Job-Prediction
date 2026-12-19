@@ -48,58 +48,24 @@ function slugify(s) {
     .slice(0, 40);
 }
 
-// Backstop for modes/tailor-resume.md rule 11 (one page). The prompt asks for
-// this, but instruction-following isn't 100% reliable across an unsupervised
-// batch of 25 — a hard cap in code means a single non-compliant generation
-// can't produce a two-page resume for a first-year candidate. Tightened from
-// 3/2 to 2/1 bullets once Skills and Extracurricular became fixed-size,
-// non-trimmable sections (rules 6-7) rather than content the model could cut.
+// Backstop for modes/tailor-resume.md rule 11 (IIT Bombay format, one
+// page): at most 5 bullets a role and 4 projects, whatever the model returns.
 function enforceOnePageBudget(resume) {
-  (resume.experience || []).forEach((exp, i) => {
-    const cap = i === 0 ? 2 : 1; // most-recent/most-relevant role gets the most room
-    if (exp.bullets?.length > cap) exp.bullets = exp.bullets.slice(0, cap);
-  });
-  if (resume.projects?.length > 2) resume.projects = resume.projects.slice(0, 2);
-  for (const proj of resume.projects || []) {
-    if (proj.bullets?.length > 2) proj.bullets = proj.bullets.slice(0, 2);
-  }
+  for (const exp of resume.experience || []) if (exp.bullets?.length > 5) exp.bullets = exp.bullets.slice(0, 5);
+  if (resume.projects?.length > 4) resume.projects = resume.projects.slice(0, 4);
 }
 
-// Re-rendering is free (no Gemini call) — so on overflow, trim progressively
-// harder and re-render rather than settle for a two-page resume. Each step
-// mutates a clone, never the original parsed.resume, so meta.json / the .txt
-// / .json copies still reflect what was actually tailored if this needs
-// debugging later.
-//
-// Order matters: bullets are the most expendable content, so every step cuts
-// bullets before touching anything else. Skills is never touched at all — the
-// user explicitly wants the full list every time (modes/tailor-resume.md rule
-// 6). Extracurricular is cut only as the absolute last resort (rule 7 asks to
-// keep every organization, condensed, before ever dropping one), and even
-// then only down to one entry, never to zero.
-const TRIM_STEPS = [
-  (r) => r, // as-is (already passed through enforceOnePageBudget: 2/1 exp bullets, 2 projects @ 2 bullets)
-  (r) => ({ ...r, summary: undefined }),
-  (r) => ({
-    ...r,
-    summary: undefined,
-    experience: (r.experience || []).map((e) => ({ ...e, bullets: e.bullets?.slice(0, 1) })),
-    projects: (r.projects || []).map((p) => ({ ...p, bullets: p.bullets?.slice(0, 1) })),
-  }),
-  (r) => ({
-    ...r,
-    summary: undefined,
-    experience: (r.experience || []).map((e) => ({ ...e, bullets: e.bullets?.slice(0, 1) })),
-    projects: (r.projects || []).slice(0, 1).map((p) => ({ ...p, bullets: p.bullets?.slice(0, 1) })),
-  }),
-  (r) => ({
-    ...r,
-    summary: undefined,
-    experience: (r.experience || []).map((e) => ({ ...e, bullets: e.bullets?.slice(0, 1) })),
-    projects: (r.projects || []).slice(0, 1).map((p) => ({ ...p, bullets: p.bullets?.slice(0, 1) })),
-    extracurricular: (r.extracurricular || []).slice(0, 1),
-  }),
-];
+// On overflow, re-render (free, no model call) with less: the least relevant
+// bullets go first (the model lists them by relevance), then projects, then
+// certifications. Skills are never cut (rule 6). Each step builds a copy, so
+// resume.json keeps what was actually tailored.
+const cut = (bullets, projects, certs = Infinity) => (r) => ({
+  ...r,
+  experience: (r.experience || []).map((e) => ({ ...e, bullets: e.bullets?.slice(0, bullets) })),
+  projects: r.projects?.slice(0, projects),
+  certifications: r.certifications?.slice(0, certs),
+});
+const TRIM_STEPS = [(r) => r, cut(4, 4), cut(3, 3), cut(3, 3, 2), cut(2, 3, 2), cut(2, 2, 1)];
 
 async function renderResumeWithPageBudget(resume, outPath) {
   let last;
@@ -174,7 +140,7 @@ export async function buildSystemPrompt(job) {
     promptTemplate,
     '\n## MASTER RESUME (source of truth for identity/education/experience)\n',
     masterResume,
-    '\n## PROJECT FACT BANK (source of truth for projects — select 2, prefer priority 1)\n',
+    '\n## PROJECT FACT BANK (source of truth for projects — select 3–4, prefer priority 1)\n',
     JSON.stringify(portfolio.projects || [], null, 2),
     `\n## THIS JOB\nCompany: ${job.company}\nTitle: ${job.title}\nLocation: ${job.location || 'unstated'}\n`,
   ].join('\n');
@@ -227,6 +193,12 @@ export async function finalizeTailoredJob(job, parsed, { render = { resume: rend
 
   enforceOnePageBudget(parsed.resume);
   parsed.resume.identity = trustedIdentity(profile);
+  // Project title links come from the fact bank only, like contact details.
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const p of parsed.resume.projects || []) {
+    const name = norm(p.name);
+    p.repo = (factBank.portfolio.projects || []).find((fp) => fp.repo && fp.name && name && (name.includes(norm(fp.name)) || norm(fp.name).includes(name)))?.repo;
+  }
 
   const slug = slugFor(job.company, job.title, job.url);
   const dir = join(GENERATED_DIR, slug);
