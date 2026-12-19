@@ -1,9 +1,8 @@
 """Explainable 0-100 fit score of the master resume against one job.
 
-Parts (max points): skills 40, experience 20, role 15, meaning 15, location 5,
-education 5. If MiniLM is unavailable the meaning part is skipped and the total
-is rescaled from 85 to 100. Zero matched skills and zero role relevance caps
-the score at 15 (out-of-domain gate).
+Rules only, no ML model. Parts (max points): skills 45, experience 25, role 20,
+location 5, education 5. Zero matched skills and zero role relevance caps the
+score at 15 (out-of-domain gate).
 """
 from __future__ import annotations
 
@@ -14,14 +13,13 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
-import ml.semantic as semantic
 from backend.config import engine_profile_path
 from backend.services.experience import extract_experience_years
 from ml.feature_engineering import EDUCATION_SCORE, estimate_min_experience_from_title, extract_education
 from ml.skills import canonicalize_skill, extract_skills
 from ml.text_utils import strip_html
 
-MAX = {"skills": 40, "experience": 20, "role": 15, "meaning": 15, "location": 5, "education": 5}
+MAX = {"skills": 45, "experience": 25, "role": 20, "location": 5, "education": 5}
 GATE_CAP = 15
 
 _NICE_RE = re.compile(
@@ -123,11 +121,6 @@ def score_fit(resume_text: str, job: Dict[str, Any], location_prefs: Optional[Li
     if r_years < 1.5 and _SENIOR_RE.search(title):
         pts["role"] = min(pts["role"], 4)
 
-    # meaning: MiniLM similarity of the whole texts
-    sim = semantic.minilm_similarity(resume_text, f"{title}\n{desc}")
-    skipped = sim is None
-    pts["meaning"] = 0.0 if skipped else MAX["meaning"] * min(max((sim - 0.2) / 0.5, 0.0), 1.0)
-
     # location
     loc = str(job.get("location") or "").lower()
     if "remote" in loc or (loc and any(p in loc for p in prefs)):
@@ -147,8 +140,6 @@ def score_fit(resume_text: str, job: Dict[str, Any], location_prefs: Optional[Li
         pts["education"] = 0.0
 
     total = sum(pts.values())
-    if skipped:
-        total = total * 100 / (100 - MAX["meaning"])
     score = int(round(min(max(total, 0), 100)))
     if not matched and pts["role"] == 0:
         score = min(score, GATE_CAP)
@@ -161,5 +152,4 @@ def score_fit(resume_text: str, job: Dict[str, Any], location_prefs: Optional[Li
         "missing_skills": [display[k] for k in missing],
         "resume_years": r_years,
         "required_years": required,
-        "meaning_skipped": skipped,
     }

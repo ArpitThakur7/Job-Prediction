@@ -20,9 +20,6 @@ export interface SalvoJob {
   ats?: string;
   score?: number;
   relevanceScore?: number;
-  predictionScore?: number;
-  /** "model" when the trained model scored it; "heuristic" when the prediction API was offline. */
-  predictionSource?: "model" | "heuristic";
   combinedScore?: number;
   /** "fit": scored by the backend against your resume; "basic": the engine's rule score while the backend was offline. */
   scoreSource?: "fit" | "basic";

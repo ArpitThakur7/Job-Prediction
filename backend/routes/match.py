@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
@@ -21,7 +21,6 @@ router = APIRouter()
 class ResumeMatchRequest(BaseModel):
     resume_id: str
     top_k: int = 10
-    pinecone_api_key: Optional[str] = None
 
 
 @router.post("/match/resume-to-jobs", response_model=Dict[str, Any])
@@ -37,7 +36,6 @@ async def post_match_resume_to_jobs(payload: ResumeMatchRequest) -> Dict[str, An
         matches = match_resume_to_jobs(
             resume_id=payload.resume_id,
             top_k=payload.top_k,
-            api_key=payload.pinecone_api_key,
         )
 
         # Stream match event to Apache Kafka
@@ -120,55 +118,11 @@ async def post_score_jobs(payload: ScoreJobsRequest) -> Dict[str, Any]:
     return {"success": True, "resume_hash": h, "data": [{"url": j.url, **f} for j, f in zip(payload.jobs, fits)]}
 
 
-class SparkBatchRequest(BaseModel):
-    sample_size: int = 50
-
-
-@router.post("/match/spark-batch", response_model=Dict[str, Any])
-async def post_spark_batch_matching(payload: Optional[SparkBatchRequest] = None) -> Dict[str, Any]:
-    """
-    Trigger distributed Apache Spark / PySpark batch candidate matching across
-    jobs and candidate profiles in the database or sample data.
-    """
-    try:
-        from backend.database import get_database
-        from backend.services.spark_processor import trigger_spark_batch_matching
-        from backend.services.matcher import _load_fallback_jobs_from_csv, _load_fallback_resumes_from_csv
-
-        db = get_database()
-        limit = payload.sample_size if payload else 50
-
-        jobs = []
-        resumes = []
-        if db is not None:
-            try:
-                jobs = list(db["jobs"].find({"is_active": {"$ne": False}}).limit(limit))
-                resumes = list(db["resumes"].find().limit(limit))
-            except Exception:
-                pass
-
-        if not jobs:
-            jobs = _load_fallback_jobs_from_csv()[:limit]
-        if not resumes:
-            resumes = _load_fallback_resumes_from_csv()[:limit]
-
-        result = trigger_spark_batch_matching(jobs=jobs, resumes=resumes)
-        return {
-            "success": True,
-            "data": result,
-            "message": f"Successfully computed distributed batch scoring for {result.get('total_pairs_computed', 0)} pairs via {result.get('spark_master')}",
-        }
-    except Exception as exc:
-        logger.exception("Spark batch matching failed: %s", exc)
-        raise HTTPException(status_code=500, detail="Failed to execute Spark batch compute") from exc
-
-
 @router.get("/match/resume/{resume_id}", response_model=Dict[str, Any])
 @router.get("/api/match/resume/{resume_id}", response_model=Dict[str, Any])
 async def get_jobs_for_resume(
     resume_id: str,
     top_k: int = Query(10, ge=1, le=50),
-    x_pinecone_api_key: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Match candidate resume against jobs database.
@@ -178,7 +132,7 @@ async def get_jobs_for_resume(
         if not resume_id:
             raise HTTPException(status_code=400, detail="resume_id is required")
 
-        matches = match_resume_to_jobs(resume_id=resume_id, top_k=top_k, api_key=x_pinecone_api_key)
+        matches = match_resume_to_jobs(resume_id=resume_id, top_k=top_k)
         return {
             "success": True,
             "data": {
@@ -197,7 +151,6 @@ async def get_jobs_for_resume(
 async def get_resumes_for_job(
     job_id: str,
     top_k: int = Query(10, ge=1, le=50),
-    x_pinecone_api_key: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Match job posting against candidate resumes database (Candidate Sourcing view).
@@ -207,7 +160,7 @@ async def get_resumes_for_job(
         if not job_id:
             raise HTTPException(status_code=400, detail="job_id is required")
 
-        matches = match_job_to_resumes(job_id=job_id, top_k=top_k, api_key=x_pinecone_api_key)
+        matches = match_job_to_resumes(job_id=job_id, top_k=top_k)
         return {
             "success": True,
             "data": {

@@ -11,8 +11,6 @@ from fastapi.responses import JSONResponse
 
 from backend.database import get_collection
 from backend.models.job import JobCreate, JobResponse
-from backend.services.embedder import generate_embedding as _generate_embedding
-from backend.services.vector_store import upsert_vector
 
 logger = logging.getLogger("backend.routes.jobs")
 
@@ -50,7 +48,7 @@ async def create_job(
     current_user: Dict[str, Any] = Depends(require_role(["recruiter", "admin"])),
 ) -> JobResponse:
     """
-    Create a job, store in MongoDB, generate embedding and upsert to Pinecone.
+    Create a job and store it in MongoDB.
     Requires authenticated user with 'recruiter' or 'admin' role.
     """
     try:
@@ -69,26 +67,6 @@ async def create_job(
 
         if jobs_col is not None:
             jobs_col.insert_one(job_doc)
-
-        # Embedding text for retrieval
-        embed_text = f"{payload.title}\n{payload.company}\n{payload.location}\n{payload.description}"
-        vector = _generate_embedding(embed_text)
-
-        metadata = {
-            "type": "job",
-            "job_id": job_id,
-            "text": json.dumps(
-                {
-                    "title": payload.title,
-                    "company": payload.company,
-                    "location": payload.location,
-                    "description": payload.description[:2000],
-                    "required_skills": payload.required_skills,
-                    "category": payload.category,
-                }
-            ),
-        }
-        upsert_vector(id=f"job:{job_id}", vector=vector, metadata=metadata)
 
         # Stream job event to Apache Kafka
         try:
@@ -285,11 +263,9 @@ async def delete_job(
     current_user: Dict[str, Any] = Depends(require_role(["recruiter", "admin"])),
 ) -> JSONResponse:
     """
-    Delete job from MongoDB and Pinecone vector store.
+    Delete a job from MongoDB.
     Requires authenticated user with 'recruiter' or 'admin' role.
     """
-    from backend.services.vector_store import delete_vector
-
     try:
         jobs_col = get_collection("jobs")
         doc = jobs_col.find_one({"job_id": job_id})
@@ -297,7 +273,6 @@ async def delete_job(
             raise HTTPException(status_code=404, detail="Job not found")
 
         jobs_col.delete_one({"job_id": job_id})
-        delete_vector(f"job:{job_id}")
 
         return JSONResponse(
             content={"success": True, "data": {"job_id": job_id}, "message": "Job deleted successfully"}

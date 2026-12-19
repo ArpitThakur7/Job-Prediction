@@ -2,8 +2,7 @@
 ml/skills.py — the ONE shared skill extractor.
 
 Used by:
-  * scripts/prepare_dataset.py   (training-data generation)
-  * ml/feature_engineering.py     (pair features, train + serve)
+  * backend/services/fit_scorer.py (the fit score)
   * backend/services/matcher.py   (serve-time features for /match)
   * backend/services/nlp_extractor.py, backend/services/pdf_parser.py (resume parsing)
 

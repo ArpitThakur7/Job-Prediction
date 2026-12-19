@@ -150,17 +150,3 @@ def test_backend_extractor_uses_shared_matcher() -> None:
     assert "R" not in out and "Go" not in out
     assert extract_skills_from_text("Python, Go, Docker") == ["Python", "Docker", "Go"]
 
-
-def test_pair_features_use_canonical_overlap() -> None:
-    from ml.feature_engineering import compute_pair_features
-    resume = {"skills": ["JS", "k8s"], "raw_text": "Frontend engineer. Skills: React", "experience_years": 1,
-              "education": "B.Tech", "location": ""}
-    job = {"required_skills": ["JavaScript", "Kubernetes", "React"], "description": "",
-           "title": "Frontend Engineer", "location": "Remote", "category": "INFORMATION-TECHNOLOGY",
-           "experience_years": 0}
-    f = compute_pair_features(resume, job, semantic_similarity=0.5, tfidf_similarity=0.1)
-    assert f["skill_overlap_count"] == 3
-    assert f["skill_overlap_ratio"] == 1.0
-    assert f["education_score"] == 3
-    assert f["location_match"] == 1
-    assert f["is_entry_level_job"] == 1

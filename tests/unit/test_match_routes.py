@@ -1,7 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
 
-import ml.semantic
 from backend.main import create_app
 
 RESUME = "# Priya\n## Experience\nData Analyst, Acme, Jan 2022 - Present\n## Skills\nSQL, Python, Power BI\n"
@@ -11,7 +10,6 @@ JOB = {"title": "Data Analyst", "description": "SQL and Python required", "compa
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ENGINE_DIR", str(tmp_path))
-    monkeypatch.setattr(ml.semantic, "minilm_similarity", lambda a, b: 0.5)
     (tmp_path / "data" / "resume").mkdir(parents=True)
     return TestClient(create_app())
 
@@ -26,7 +24,7 @@ def test_score_job_returns_fit_score(client, tmp_path):
     assert r.status_code == 200
     data = r.json()["data"]
     assert isinstance(data["score"], int) and len(data["resume_hash"]) == 16
-    assert set(data["parts"]) == {"skills", "experience", "role", "meaning", "location", "education"}
+    assert set(data["parts"]) == {"skills", "experience", "role", "location", "education"}
 
 
 def test_score_jobs_batch_in_order(client, tmp_path):

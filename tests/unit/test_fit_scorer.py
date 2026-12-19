@@ -1,6 +1,3 @@
-import pytest
-
-import ml.semantic
 from backend.services.fit_scorer import band_for, load_location_prefs, resume_hash, score_fit
 
 RESUME_DA = """# Priya Sharma
@@ -28,16 +25,11 @@ RES_TABLEAU = "# B\n## Skills\nTableau"
 JOB_REQ_NICE = {"title": "Analyst", "description": "Requirements: SQL, Python. Nice to have: Tableau"}
 
 
-@pytest.fixture(autouse=True)
-def fixed_similarity(monkeypatch):
-    monkeypatch.setattr(ml.semantic, "minilm_similarity", lambda a, b: 0.6)
-
-
 def test_parts_and_weights_sum_to_100():
     r = score_fit(RESUME_DA, JOB_DA, ["india", "remote"])
-    assert {k: v["max"] for k, v in r["parts"].items()} == {"skills": 40, "experience": 20, "role": 15, "meaning": 15, "location": 5, "education": 5}
+    assert {k: v["max"] for k, v in r["parts"].items()} == {"skills": 45, "experience": 25, "role": 20, "location": 5, "education": 5}
     assert 0 <= r["score"] <= 100 and r["band"] == band_for(r["score"])
-    assert r["score"] >= 75 and r["meaning_skipped"] is False
+    assert r["score"] >= 75 and r["score"] == round(sum(v["points"] for v in r["parts"].values()))
     assert "Airflow" in r["missing_skills"] and "SQL" in r["matched_skills"]
     assert r["required_years"] == 2.0 and r["resume_years"] > 4
 
@@ -55,14 +47,6 @@ def test_fresher_vs_senior_role_penalised():
     r = score_fit(RESUME_FRESHER, {"title": "Senior Data Engineer", "description": "6+ years"})
     assert r["parts"]["experience"]["points"] <= 4
     assert r["parts"]["role"]["points"] <= 4
-
-
-def test_meaning_skipped_rescales(monkeypatch):  # minilm returns None
-    monkeypatch.setattr(ml.semantic, "minilm_similarity", lambda a, b: None)
-    r = score_fit(RESUME_DA, JOB_DA)
-    assert r["meaning_skipped"] is True and r["parts"]["meaning"]["points"] == 0
-    others = sum(v["points"] for k, v in r["parts"].items() if k != "meaning")
-    assert r["score"] == round(others * 100 / 85)
 
 
 def test_title_only_job_works():

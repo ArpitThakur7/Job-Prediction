@@ -59,7 +59,6 @@ jobs:
           REDIS_HOST: localhost
           REDIS_PORT: 6379
           KAFKA_ENABLED: "false"
-          SPARK_ENABLED: "false"
           SECRET_KEY: "supersecretciunittestkey123"
         run: |
           pytest tests/unit tests/integration -v

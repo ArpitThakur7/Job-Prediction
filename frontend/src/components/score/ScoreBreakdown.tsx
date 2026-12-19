@@ -4,12 +4,11 @@ const PARTS: [key: string, label: string][] = [
   ["skills", "Skills"],
   ["experience", "Experience"],
   ["role", "Role and seniority"],
-  ["meaning", "Similar work"],
   ["location", "Location"],
   ["education", "Education"],
 ];
 
-/** The fit score with its six parts, so a number never appears without its reasons. */
+/** The fit score with its five parts, so a number never appears without its reasons. */
 export default function ScoreBreakdown({
   score,
   parts,
@@ -47,7 +46,7 @@ export default function ScoreBreakdown({
               <div key={k} className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1">
                 <dt className="text-[15px]">{label}</dt>
                 <dd className="m-0 text-[14px] tabular" style={{ color: "var(--muted)" }}>
-                  {k === "meaning" && p.points === 0 && p.max === 0 ? "Skipped" : `${Math.round(p.points)} of ${p.max}`}
+                  {`${Math.round(p.points)} of ${p.max}`}
                 </dd>
                 <div aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--rule)" }}>
                   <div className="h-full rounded-full" style={{ width: `${share * 100}%`, background: bandColor(band) }} />

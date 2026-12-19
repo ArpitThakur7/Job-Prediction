@@ -6,7 +6,6 @@ import { useApp } from "@/context/AppContext";
 export default function Settings() {
   const {
     groqApiKey,
-    pineconeApiKey,
     openaiApiKey,
     anthropicApiKey,
     geminiApiKey,
@@ -14,7 +13,6 @@ export default function Settings() {
     primaryProvider,
     infraStatus,
     setGroqApiKey,
-    setPineconeApiKey,
     setOpenaiApiKey,
     setAnthropicApiKey,
     setGeminiApiKey,
@@ -24,7 +22,6 @@ export default function Settings() {
   } = useApp();
 
   const [groqInput, setGroqInput] = useState<string>(groqApiKey);
-  const [pineconeInput, setPineconeInput] = useState<string>(pineconeApiKey);
   const [openaiInput, setOpenaiInput] = useState<string>(openaiApiKey);
   const [anthropicInput, setAnthropicInput] = useState<string>(anthropicApiKey);
   const [geminiInput, setGeminiInput] = useState<string>(geminiApiKey);
@@ -36,7 +33,6 @@ export default function Settings() {
   const handleSaveKeys = (e: React.FormEvent) => {
     e.preventDefault();
     setGroqApiKey(groqInput);
-    setPineconeApiKey(pineconeInput);
     setOpenaiApiKey(openaiInput);
     setAnthropicApiKey(anthropicInput);
     setGeminiApiKey(geminiInput);
@@ -64,7 +60,7 @@ export default function Settings() {
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <header>
-        <p className="m-0" style={{ color: "var(--muted)" }}>AI keys for the coach and resume tools, and which provider answers first.</p>
+        <p className="m-0" style={{ color: "var(--muted)" }}>AI keys for the resume tools, and which provider answers first.</p>
       </header>
 
       <section aria-labelledby="provider" className="rounded-[20px] border bg-white p-6" style={{ borderColor: "var(--rule)" }}>
@@ -152,21 +148,6 @@ export default function Settings() {
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="key-pinecone" className="block text-[15px] font-semibold">Pinecone key</label>
-                <p id="hint-pinecone" className="m-0 text-[13px]" style={{ color: "var(--muted)" }}>For the coach&apos;s job search</p>
-                <input
-                  id="key-pinecone"
-                  type="password"
-                  autoComplete="off"
-                  placeholder="pcsk_..."
-                  value={pineconeInput}
-                  onChange={(e) => setPineconeInput(e.target.value)}
-                  aria-describedby="hint-pinecone"
-                  className="min-h-[44px] w-full rounded-xl border bg-white px-4 text-[15px]"
-                  style={{ borderColor: "var(--rule)" }}
-                />
-              </div>
-              <div className="space-y-1">
                 <label htmlFor="key-openai" className="block text-[15px] font-semibold">OpenAI key</label>
                 
                 <input
@@ -209,7 +190,6 @@ export default function Settings() {
             {[
               { label: "Scoring API", ok: infraStatus.backend },
               { label: "Database", ok: infraStatus.mongodb },
-              { label: "Pinecone", ok: infraStatus.pinecone },
               { label: "Groq", ok: infraStatus.groq },
               { label: "OpenRouter", ok: infraStatus.openrouter },
               { label: "Gemini", ok: geminiApiKey.length > 5 },
@@ -226,9 +206,6 @@ export default function Settings() {
           <button type="button" onClick={handleRefreshDiagnostics} disabled={refreshing} className="btn-line min-h-[44px] w-full justify-center">
             {refreshing ? "Checking" : "Check again"}
           </button>
-          <p className="m-0 text-[14px]" style={{ color: "var(--muted)" }}>
-            Coach memory: {infraStatus.redis ? "kept in Redis" : "kept until the backend restarts"}.
-          </p>
         </section>
       </div>
     </div>

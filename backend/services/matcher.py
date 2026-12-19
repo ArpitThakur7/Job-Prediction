@@ -9,7 +9,6 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from backend.database import get_database
-from backend.services.rag_vector_store import query_rag_context
 
 logger = logging.getLogger("backend.matcher")
 
@@ -112,7 +111,7 @@ def _load_fallback_resumes_from_csv() -> List[Dict[str, Any]]:
     return []
 
 
-def match_resume_to_jobs(resume_id: str, top_k: int = 10, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
+def match_resume_to_jobs(resume_id: str, top_k: int = 10) -> List[Dict[str, Any]]:
     """
     Score every live Salvo job with the fit score. Single user: the master resume is
     used when it exists (same number as the jobs feed); otherwise the stored resume's text.
@@ -170,7 +169,7 @@ def _fit_row(fit: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def match_job_to_resumes(job_id: str, top_k: int = 10, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
+def match_job_to_resumes(job_id: str, top_k: int = 10) -> List[Dict[str, Any]]:
     """
     Given a job ID, score all candidate resumes with the fit score
     (Recruiter Candidate Sourcing view).
@@ -194,44 +193,19 @@ def match_job_to_resumes(job_id: str, top_k: int = 10, api_key: Optional[str] = 
     if not job_doc:
         job_doc = {"job_id": job_id, "title": "Software Engineer", "required_skills": []}
 
-    job_skills = job_doc.get("required_skills") or []
-    skills_str = ", ".join(job_skills) if isinstance(job_skills, list) else str(job_skills)
-    query_text = f"Job Title: {job_doc.get('title', '')} | Required Skills: {skills_str} | Description: {job_doc.get('description', '')[:400]}"
-
-    raw_matches = query_rag_context(query_text, top_k=top_k * 3, api_key=api_key)
-
-    candidate_res_ids = []
-    for m in raw_matches:
-        meta = m.get("metadata") or {}
-        m_id = str(m.get("id") or "")
-        if meta.get("type") == "resume" or meta.get("namespace") == "resumes" or "name" in meta or m_id.startswith("resume"):
-            clean_id = m_id.replace("resume_", "").replace("resume:", "")
-            candidate_res_ids.append(clean_id)
-
     full_res_map: Dict[str, Dict[str, Any]] = {}
-    if db is not None and candidate_res_ids:
+    db_resumes = []
+    if db is not None:
         try:
-            cursor = db["resumes"].find({"$or": [{"resume_id": {"$in": candidate_res_ids}}, {"_id": {"$in": candidate_res_ids}}]})
-            for doc in cursor:
-                rid_str = str(doc.get("resume_id") or doc.get("_id") or "")
-                if rid_str:
-                    full_res_map[rid_str] = doc
-        except Exception as e:
-            logger.warning("Batch resumes Mongo lookup warning: %s", e)
-
-    if len(full_res_map) < top_k:
-        db_resumes = []
-        if db is not None:
-            try:
-                db_resumes = list(db["resumes"].find().limit(top_k * 2))
-            except Exception:
-                db_resumes = []
-        if not db_resumes:
-            db_resumes = _load_fallback_resumes_from_csv()
-        for r in db_resumes:
-            rid = str(r.get("resume_id") or r.get("_id") or "")
-            if rid and rid not in full_res_map:
-                full_res_map[rid] = r
+            db_resumes = list(db["resumes"].find().limit(top_k * 2))
+        except Exception:
+            db_resumes = []
+    if not db_resumes:
+        db_resumes = _load_fallback_resumes_from_csv()
+    for r in db_resumes:
+        rid = str(r.get("resume_id") or r.get("_id") or "")
+        if rid and rid not in full_res_map:
+            full_res_map[rid] = r
 
     from backend.services.fit_scorer import load_location_prefs, score_fit
     prefs = load_location_prefs()

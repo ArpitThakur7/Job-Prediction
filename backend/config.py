@@ -13,7 +13,7 @@ class Settings(BaseSettings):
 
     Note: This project is configured to load all values from `.env` via pydantic-settings.
     API keys default to empty strings so the app can boot without a `.env` file;
-    features depending on them (Pinecone, Groq) degrade gracefully until configured.
+    features depending on them (Groq and other AI providers) degrade gracefully until configured.
     """
 
     model_config = SettingsConfigDict(
@@ -28,9 +28,6 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
-    PINECONE_API_KEY: str = ""
-    PINECONE_INDEX: str = "job-ai-index"
-    PINECONE_ENV: str = "us-east-1"
 
     MONGO_URI: str = "mongodb://localhost:27017"
     DB_NAME: str = "job_ai_db"
@@ -54,11 +51,6 @@ class Settings(BaseSettings):
     KAFKA_TOPIC_MATCH_EVENTS: str = "job_ai_match_events"
     KAFKA_TOPIC_JOB_EVENTS: str = "job_ai_job_events"
     KAFKA_ENABLED: bool = False
-
-    # Apache Spark Distributed Cluster Settings (disabled by default in local dev)
-    SPARK_MASTER_URL: str = "spark://localhost:7077"
-    SPARK_APP_NAME: str = "Fletch-Spark-Engine"
-    SPARK_ENABLED: bool = False
 
     # Cryptographically secure secret key generated at runtime if not provided in .env
     SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))

@@ -27,7 +27,6 @@ const DIRECTORY = [
   { name: "Resume studio", where: "Resume", href: "/resume", text: "Edit your resume and export a tailored PDF for any job." },
   { name: "Resume check", where: "Resume", href: "/analyzer", text: "See the skills real job posts ask for that your resume is missing." },
   { name: "Tracker", where: "Tracker", href: "/applications", text: "Move applications from saved to applied, interview and offer." },
-  { name: "Career coach", where: "Coach", href: "/coach", text: "Practise interview questions based on your resume." },
   { name: "Job post reader", where: "Resume", href: "/parser", text: "Paste a job post and pull out what it actually requires." },
 ];
 
@@ -69,7 +68,6 @@ export default function Landing() {
               ["Jobs", "/jobs"],
               ["Tracker", "/applications"],
               ["Resume", "/resume"],
-              ["Coach", "/coach"],
             ].map(([name, href]) => (
               <Link key={href} href={href} className="px-3 py-3 font-medium no-underline transition-colors hover:text-[var(--ink)]" style={{ color: "var(--muted)" }}>
                 {name}

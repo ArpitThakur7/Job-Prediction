@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 import sys
 import pandas as pd
-import numpy as np
 import bcrypt
 import logging
 from datetime import datetime
@@ -12,8 +11,6 @@ import uuid
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from backend.database import get_collection
-from backend.services.embedder import generate_embedding
-from backend.services.vector_store import upsert_batch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("seed_db")
@@ -25,8 +22,7 @@ def seed():
     logger.info("Seeding Users...")
     users_col = get_collection("users")
     if users_col is None:
-        logger.warning("MongoDB is offline or unreachable. Seeding RAG vector store directly from CSV datasets...")
-        _seed_local_memory_fallback()
+        logger.warning("MongoDB is offline or unreachable; nothing seeded.")
         return
     
     # Clear existing mock users
@@ -142,28 +138,7 @@ def seed():
     df_jobs_seed = df_jobs.head(100)
     
     seeded_jobs = list(tech_stack_jobs)
-    vector_payloads = []
 
-    # Add embedding vectors for benchmark tech stack jobs
-    for bj in tech_stack_jobs:
-        emb_text = f"Job Title: {bj['title']}\nCompany: {bj['company']}\nCategory: {bj['category']}\nLocation: {bj['location']}\nRequired Skills: {', '.join(bj['required_skills'])}\nDescription: {bj['description']}"
-        try:
-            vec = generate_embedding(emb_text)
-            vector_payloads.append({
-                "id": f"job_{bj['job_id']}",
-                "values": vec,
-                "metadata": {
-                    "type": "job",
-                    "job_id": bj["job_id"],
-                    "title": bj["title"],
-                    "company": bj["company"],
-                    "category": bj["category"],
-                    "skills": ", ".join(bj["required_skills"]),
-                    "text": emb_text[:1000]
-                }
-            })
-        except Exception as e:
-            logger.warning(f"Failed to generate embedding for benchmark job {bj['job_id']}: {e}")
     
     for _, row in df_jobs_seed.iterrows():
         job_id = str(row["job_id"])
@@ -191,26 +166,6 @@ def seed():
             "is_active": True
         }
         seeded_jobs.append(job_doc)
-        
-        # Build embedding text
-        emb_text = f"Job Title: {job_doc['title']}\nCompany: {job_doc['company']}\nCategory: {job_doc['category']}\nLocation: {job_doc['location']}\nRequired Skills: {', '.join(job_doc['required_skills'])}\nDescription: {job_doc['description']}"
-        try:
-            vec = generate_embedding(emb_text)
-            vector_payloads.append({
-                "id": f"job_{job_id}",
-                "values": vec,
-                "metadata": {
-                    "type": "job",
-                    "job_id": job_id,
-                    "title": job_doc["title"],
-                    "company": job_doc["company"],
-                    "category": job_doc["category"],
-                    "skills": ", ".join(job_doc["required_skills"]),
-                    "text": emb_text[:1000] # store truncated summary for search RAG context
-                }
-            })
-        except Exception as e:
-            logger.warning(f"Failed to generate embedding for job {job_id}: {e}")
 
     jobs_col.insert_many(seeded_jobs)
     logger.info(f"Seeded {len(seeded_jobs)} jobs to MongoDB.")
@@ -291,24 +246,6 @@ def seed():
     
     seeded_resumes = list(tech_stack_resumes)
 
-    # Embed benchmark resumes
-    for br in tech_stack_resumes:
-        emb_text = f"Candidate: {br['candidate_name']}\nEducation: {br['education']}\nExperience: {br['experience_years']} years\nCategory: {br['category']}\nSkills: {', '.join(br['skills'])}\nResume Details: {br['raw_text']}"
-        try:
-            vec = generate_embedding(emb_text)
-            vector_payloads.append({
-                "id": f"resume_{br['resume_id']}",
-                "values": vec,
-                "metadata": {
-                    "type": "resume",
-                    "resume_id": br["resume_id"],
-                    "candidate_name": br["candidate_name"],
-                    "skills": ", ".join(br["skills"]),
-                    "text": emb_text[:1000]
-                }
-            })
-        except Exception as e:
-            logger.warning(f"Failed to generate embedding for benchmark resume {br['resume_id']}: {e}")
     
     for _, row in df_resumes_seed.iterrows():
         resume_id = str(row["resume_id"])
@@ -329,124 +266,11 @@ def seed():
             "file_url": f"http://example.com/resumes/{resume_id}.pdf"
         }
         seeded_resumes.append(resume_doc)
-        
-        # Build embedding text
-        emb_text = f"Candidate: {resume_doc['candidate_name']}\nEducation: {resume_doc['education']}\nExperience: {resume_doc['experience_years']} years\nCategory: {resume_doc['category']}\nSkills: {', '.join(resume_doc['skills'])}\nResume Details: {resume_doc['raw_text']}"
-        try:
-            vec = generate_embedding(emb_text)
-            vector_payloads.append({
-                "id": f"resume_{resume_id}",
-                "values": vec,
-                "metadata": {
-                    "type": "resume",
-                    "resume_id": resume_id,
-                    "candidate_name": resume_doc["candidate_name"],
-                    "skills": ", ".join(resume_doc["skills"]),
-                    "text": emb_text[:1000]
-                }
-            })
-        except Exception as e:
-            logger.warning(f"Failed to generate embedding for resume {resume_id}: {e}")
             
     resumes_col.insert_many(seeded_resumes)
     logger.info(f"Seeded {len(seeded_resumes)} resumes to MongoDB.")
     
-    # 4. Upsert Vectors to Pinecone
-    if vector_payloads:
-        logger.info("Upserting vectors to Pinecone Index...")
-        try:
-            upsert_batch(vector_payloads)
-            logger.info(f"Successfully upserted {len(vector_payloads)} vectors to Pinecone.")
-        except Exception as e:
-            logger.error(f"Failed to upsert to Pinecone: {e}")
-            
     logger.info("Database seeding successfully completed!")
-
-
-def _seed_local_memory_fallback():
-    from backend.services.rag_vector_store import upsert_rag_documents
-
-    benchmark_docs = [
-        {
-            "id": "job_stack_mern_01",
-            "text": "Job Title: Senior MERN Stack Engineer\nCompany: Nexus Web Systems\nCategory: Engineering\nLocation: San Francisco, CA (Remote)\nRequired Skills: MERN, MongoDB, Express, React, Node.js, TypeScript, REST, Docker\nDescription: Architect and maintain high-performance web applications using MERN (MongoDB, Express, React, Node.js) with TypeScript.",
-            "metadata": {
-                "type": "job",
-                "job_id": "job_stack_mern_01",
-                "title": "Senior MERN Stack Engineer",
-                "company": "Nexus Web Systems",
-                "category": "Engineering",
-                "skills": "MERN, MongoDB, Express, React, Node.js, TypeScript, REST, Docker",
-            }
-        },
-        {
-            "id": "job_stack_dotnet_01",
-            "text": "Job Title: Principal .NET / C# Cloud Architect\nCompany: Enterprise Global FinTech\nCategory: Engineering\nLocation: New York, NY (Hybrid)\nRequired Skills: .NET, .NET Core, C#, ASP.NET Core, Entity Framework, Azure, Microservices, SQL\nDescription: Lead enterprise microservices architecture using modern .NET 8 / ASP.NET Core and C#.",
-            "metadata": {
-                "type": "job",
-                "job_id": "job_stack_dotnet_01",
-                "title": "Principal .NET / C# Cloud Architect",
-                "company": "Enterprise Global FinTech",
-                "category": "Engineering",
-                "skills": ".NET, .NET Core, C#, ASP.NET Core, Entity Framework, Azure, Microservices, SQL",
-            }
-        },
-        {
-            "id": "job_stack_python_01",
-            "text": "Job Title: Lead Python & AI Systems Engineer\nCompany: Cognitive AI Labs\nCategory: Data Science\nLocation: Austin, TX (Remote)\nRequired Skills: Python, FastAPI, PyTorch, LangChain, Transformers, Docker, Pinecone, NLP\nDescription: Design and productionize neural AI systems using Python and FastAPI with LangChain RAG pipelines.",
-            "metadata": {
-                "type": "job",
-                "job_id": "job_stack_python_01",
-                "title": "Lead Python & AI Systems Engineer",
-                "company": "Cognitive AI Labs",
-                "category": "Data Science",
-                "skills": "Python, FastAPI, PyTorch, LangChain, Transformers, Docker, Pinecone, NLP",
-            }
-        },
-        {
-            "id": "job_stack_typescript_01",
-            "text": "Job Title: Senior Full-Stack TypeScript Engineer\nCompany: ModernScale Platform\nCategory: Engineering\nLocation: Seattle, WA (Remote)\nRequired Skills: TypeScript, React, Next.js, Node.js, GraphQL, Tailwind CSS, CI/CD\nDescription: Spearhead end-to-end fullstack development in pure TypeScript across Next.js React frontend and Node.js backend.",
-            "metadata": {
-                "type": "job",
-                "job_id": "job_stack_typescript_01",
-                "title": "Senior Full-Stack TypeScript Engineer",
-                "company": "ModernScale Platform",
-                "category": "Engineering",
-                "skills": "TypeScript, React, Next.js, Node.js, GraphQL, Tailwind CSS, CI/CD",
-            }
-        },
-    ]
-
-    jobs_csv_path = "data/processed/jobs_clean.csv"
-    if not os.path.exists(jobs_csv_path):
-        if benchmark_docs:
-            upsert_rag_documents(benchmark_docs)
-            logger.info("Seeded benchmark tech stack jobs to RAG vector store.")
-        return
-
-    try:
-        df_jobs = pd.read_csv(jobs_csv_path).head(100)
-        docs = list(benchmark_docs)
-        for _, row in df_jobs.iterrows():
-            job_id = str(row["job_id"])
-            req_skills = [s.strip() for s in str(row["required_skills"]).split(",") if s.strip()]
-            emb_text = f"Job Title: {row['title']}\nCompany: {row['company']}\nCategory: {row['category']}\nLocation: {row['location']}\nRequired Skills: {', '.join(req_skills)}\nDescription: {row['description']}"
-            docs.append({
-                "id": f"job_{job_id}",
-                "text": emb_text,
-                "metadata": {
-                    "type": "job",
-                    "job_id": job_id,
-                    "title": str(row["title"]),
-                    "company": str(row["company"]),
-                    "category": str(row["category"]),
-                    "skills": ", ".join(req_skills),
-                }
-            })
-        upsert_rag_documents(docs)
-        logger.info(f"Successfully seeded {len(docs)} jobs into RAG vector store!")
-    except Exception as e:
-        logger.error(f"Failed to run local vector store fallback seed: {e}")
 
 
 if __name__ == "__main__":

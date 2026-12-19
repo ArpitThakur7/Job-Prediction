@@ -126,3 +126,13 @@ This document tracks all key technical decisions, trade-offs, and rationale made
   - Implement zero-dependency `MarkdownPreview` component with split/preview/edit view modes, word/character counter, and `Ctrl+S` keyboard shortcuts.
   - Implement `PipelineFunnel` with stage-by-stage conversion drop-off percentages, animated fill progress, and click-to-filter capability across Kanban and Table views.
 
+
+---
+
+## Decision 12: No ML Model, No Career Coach
+* **Status**: Accepted (supersedes the ML parts of Decisions 3 and 10)
+* **Context**: The XGBoost model was already gone, and the fit score explains itself with rules. What was left of the ML stack (MiniLM embeddings, Pinecone, Spark batch matching, feedback capture for retraining) and the RAG career coach added dependencies and setup without helping anyone find or apply to a job.
+* **Decision**:
+  - The fit score is rules only: skills 45, experience 25, role 20, location 5, education 5.
+  - Removed: MiniLM embeddings, Pinecone storage, the Spark pipeline, the `/feedback` endpoint, the `/chat` endpoint and the Career coach page.
+  - Kept: Groq-based resume parsing and gap analysis, and the optional Kafka event stream.

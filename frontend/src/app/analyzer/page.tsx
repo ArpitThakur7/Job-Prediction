@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/context/AppContext";
-import FormattedMarkdown from "@/components/FormattedMarkdown";
 import ScoreBreakdown from "@/components/score/ScoreBreakdown";
 import { salvoClient } from "@/lib/salvoClient";
 import { bandBadgeStyle, bandFor } from "@/lib/jobScore";
@@ -26,7 +25,7 @@ interface MatchResult {
 }
 
 export default function ResumeAnalyzer() {
-  const { resumeData, setResume, apiBase, user, token, groqApiKey, pineconeApiKey, primaryProvider } = useApp();
+  const { resumeData, setResume, apiBase, token } = useApp();
   const [file, setFile] = useState<File | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [paperPlaneFly, setPaperPlaneFly] = useState<boolean>(false);
@@ -37,8 +36,6 @@ export default function ResumeAnalyzer() {
   const [matchResults, setMatchResults] = useState<MatchResult[]>([]);
   const [matchLoading, setMatchLoading] = useState<boolean>(false);
   const [matchError, setMatchError] = useState(false);
-  const [ragInsight, setRagInsight] = useState<string>("");
-  const [ragLoading, setRagLoading] = useState<boolean>(false);
   // "Use as my resume": the uploaded file becomes the master resume that scoring and tailoring read.
   const [master, setMaster] = useState<"unknown" | "empty" | "set">("unknown");
   const [saveState, setSaveState] = useState<"" | "saving" | "saved" | "error">("");
@@ -247,40 +244,6 @@ export default function ResumeAnalyzer() {
       setMatchLoading(false);
     }
 
-    // Fetch RAG AI insight about the resume
-    fetchRagInsight(rData || resumeData);
-  };
-
-  const fetchRagInsight = async (rData: any) => {
-    if (!rData) return;
-    setRagLoading(true);
-    const skills = rData.skills || [];
-    const skillsStr = skills.slice(0, 10).join(", ");
-    const question = `Based on a candidate with skills: ${skillsStr}, education: ${rData.education || "N/A"}, and ${rData.experience_years || 0} years of experience in ${rData.category || "technology"} — what are the best career recommendations and skill gaps to fill?`;
-
-    try {
-      const payload = {
-        question,
-        session_id: `analyzer-${rData.resume_id || user?.id || "guest"}-${Date.now()}`,
-        primary_provider: primaryProvider || "groq",
-        groq_api_key: groqApiKey || null,
-        pinecone_api_key: pineconeApiKey || null,
-      };
-      const res = await fetch(`${apiBase}/chat/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.status === 200) {
-        const body = await res.json();
-        const answer = body?.data?.answer || "";
-        setRagInsight(answer);
-      }
-    } catch (err) {
-      setRagInsight("Career coach notes need the scoring service running and an AI key in Settings.");
-    } finally {
-      setRagLoading(false);
-    }
   };
 
   const handleRemoveData = () => {
@@ -289,7 +252,6 @@ export default function ResumeAnalyzer() {
       setSuccessMsg(null);
       setStep(1);
       setMatchResults([]);
-      setRagInsight("");
     }
   };
 
@@ -808,27 +770,6 @@ export default function ResumeAnalyzer() {
             </div>
           )}
 
-          {/* RAG AI Career Insight */}
-          <div className="glass-panel p-6 shadow-xl">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <h2 className="m-0 text-[26px] font-extrabold leading-none">Career coach notes</h2>
-              </div>
-              {ragLoading ? (
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span>Writing notes on your resume.</span>
-                </div>
-              ) : ragInsight ? (
-                <div className="rounded-xl p-4" style={{ background: "var(--page)" }}>
-                  <FormattedMarkdown content={ragInsight} isDark={false} />
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400">
-                  Notes appear here after your matches load. They need an AI key in Settings.
-                </p>
-              )}
-            </div>
-          </div>
         </div>
       )}
     </div>

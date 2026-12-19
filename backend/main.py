@@ -10,15 +10,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.config import settings
 from backend.database import ping_db
 from backend.redis_client import ping_redis
-from backend.services.vector_store import initialize_pinecone
 
 from backend.routes.auth import router as auth_router
 from backend.routes.jobs import router as jobs_router
 from backend.routes.resume import router as resume_router
 from backend.routes.match import router as match_router
-from backend.routes.chat import router as chat_router
 from backend.routes.dashboard import router as dashboard_router
-from backend.routes.feedback import router as feedback_router
 
 logger = logging.getLogger("backend.main")
 
@@ -42,9 +39,7 @@ def create_app() -> FastAPI:
     app.include_router(jobs_router, prefix="", tags=["jobs"])
     app.include_router(resume_router, prefix="", tags=["resume"])
     app.include_router(match_router, prefix="", tags=["match"])
-    app.include_router(chat_router, prefix="", tags=["chat"])
     app.include_router(dashboard_router, prefix="", tags=["dashboard"])
-    app.include_router(feedback_router, prefix="", tags=["feedback"])
 
     @app.on_event("startup")
     async def on_startup():
@@ -77,21 +72,12 @@ def create_app() -> FastAPI:
     @app.get("/health")
     async def health() -> Any:
         """
-        Health check endpoint with real checks for API Gate, MongoDB, Pinecone, Groq.
+        Health check endpoint with real checks for API Gate, MongoDB, Redis, Groq.
         """
         import os
-        from pinecone import Pinecone
 
         mongodb_ok = ping_db()
         cache_ok = ping_redis()
-
-        pinecone_ok = False
-        try:
-            pc_key = settings.PINECONE_API_KEY or os.getenv("PINECONE_API_KEY")
-            if pc_key and len(pc_key.strip()) > 10:
-                pinecone_ok = True
-        except Exception:
-            pass
 
         groq_ok = False
         try:
@@ -115,7 +101,6 @@ def create_app() -> FastAPI:
                     "backend": True,
                     "mongodb": mongodb_ok,
                     "redis": cache_ok,
-                    "pinecone": pinecone_ok,
                     "groq": groq_ok,
                 },
                 "providers": {
@@ -124,7 +109,6 @@ def create_app() -> FastAPI:
                     "openrouter": openrouter_ok,
                     "openai": openai_ok,
                     "anthropic": anthropic_ok,
-                    "pinecone": pinecone_ok,
                 },
             },
             "message": "Service status retrieved successfully",

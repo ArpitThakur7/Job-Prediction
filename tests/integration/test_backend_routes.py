@@ -108,15 +108,6 @@ class TestMatchEndpoints:
             assert 0 <= top_match["fit_score"] <= 100
             assert "skills" in top_match["parts"]
 
-    def test_spark_batch_matching(self, app_client: TestClient):
-        payload = {"sample_size": 5}
-        response = app_client.post("/match/spark-batch", json=payload)
-        assert response.status_code == 200
-        body = response.json()
-        assert body["success"] is True
-        data = body["data"]
-        assert "total_pairs_computed" in data
-        assert "results" in data
 
 
 import uuid

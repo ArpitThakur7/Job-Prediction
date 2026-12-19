@@ -2,18 +2,10 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 
-export interface Message {
-  role: "user" | "bot";
-  content: string;
-  sources?: any[];
-  provider_used?: string;
-}
-
 export interface InfraStatus {
   backend: boolean;
   mongodb: boolean;
   redis: boolean;
-  pinecone: boolean;
   groq: boolean;
   gemini: boolean;
   openai: boolean;
@@ -30,27 +22,22 @@ interface AppContextType {
   resumeData: any | null;
   matchResults: any[] | null;
   groqApiKey: string;
-  pineconeApiKey: string;
   openaiApiKey: string;
   anthropicApiKey: string;
   geminiApiKey: string;
   openrouterApiKey: string;
   primaryProvider: string;
-  chatHistory: Message[];
   infraStatus: InfraStatus;
   login: (token: string, user: any) => void;
   logout: () => void;
   setResume: (id: string, data: any) => void;
   setMatchResults: (results: any[]) => void;
   setGroqApiKey: (key: string) => void;
-  setPineconeApiKey: (key: string) => void;
   setOpenaiApiKey: (key: string) => void;
   setAnthropicApiKey: (key: string) => void;
   setGeminiApiKey: (key: string) => void;
   setOpenrouterApiKey: (key: string) => void;
   setPrimaryProvider: (provider: string) => void;
-  addChatMessage: (msg: Message) => void;
-  clearChat: () => void;
   refreshDiagnostics: () => Promise<void>;
   apiBase: string;
 }
@@ -67,18 +54,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [resumeData, setResumeDataState] = useState<any | null>(null);
   const [matchResults, setMatchResultsState] = useState<any[] | null>(null);
   const [groqApiKey, setGroqApiState] = useState<string>("");
-  const [pineconeApiKey, setPineconeApiState] = useState<string>("");
   const [openaiApiKey, setOpenaiApiState] = useState<string>("");
   const [anthropicApiKey, setAnthropicApiState] = useState<string>("");
   const [geminiApiKey, setGeminiApiState] = useState<string>("");
   const [openrouterApiKey, setOpenrouterApiState] = useState<string>("");
   const [primaryProvider, setPrimaryProviderState] = useState<string>("groq");
-  const [chatHistory, setChatHistoryState] = useState<Message[]>([]);
   const [infraStatus, setInfraStatus] = useState<InfraStatus>({
     backend: false,
     mongodb: false,
     redis: false,
-    pinecone: false,
     groq: false,
     gemini: false,
     openai: false,
@@ -97,16 +81,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (_) {}
       setResumeIdState(localStorage.getItem("resumeId"));
       setGroqApiState(localStorage.getItem("groqApiKey") || "");
-      setPineconeApiState(localStorage.getItem("pineconeApiKey") || "");
       setOpenaiApiState(localStorage.getItem("openaiApiKey") || "");
       setAnthropicApiState(localStorage.getItem("anthropicApiKey") || "");
       setGeminiApiState(localStorage.getItem("geminiApiKey") || "");
       setOpenrouterApiState(localStorage.getItem("openrouterApiKey") || "");
       setPrimaryProviderState(localStorage.getItem("primaryProvider") || "groq");
-      try {
-        const h = localStorage.getItem("chatHistory");
-        if (h) setChatHistoryState(JSON.parse(h));
-      } catch (_) {}
+      // Left over from the removed career coach: don't keep an unused key or old chats in the browser.
+      localStorage.removeItem("pineconeApiKey");
+      localStorage.removeItem("chatHistory");
       setAuthReady(true);
     }
     
@@ -131,7 +113,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setResumeIdState(null);
     setResumeDataState(null);
     setMatchResultsState(null);
-    setChatHistoryState([]);
     localStorage.clear();
   };
 
@@ -149,11 +130,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setGroqApiKey = (key: string) => {
     setGroqApiState(key);
     localStorage.setItem("groqApiKey", key);
-  };
-
-  const setPineconeApiKey = (key: string) => {
-    setPineconeApiState(key);
-    localStorage.setItem("pineconeApiKey", key);
   };
 
   const setOpenaiApiKey = (key: string) => {
@@ -181,24 +157,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem("primaryProvider", provider);
   };
 
-  const addChatMessage = (msg: Message) => {
-    setChatHistoryState((prev) => {
-      const updated = [...prev, msg];
-      localStorage.setItem("chatHistory", JSON.stringify(updated));
-      return updated;
-    });
-  };
-
-  const clearChat = () => {
-    setChatHistoryState([]);
-    localStorage.removeItem("chatHistory");
-  };
-
   const refreshDiagnostics = async () => {
     let backendOnline = false;
     let mongodbOnline = false;
     let redisOnline = false;
-    let pineconeOnline = false;
     let groqOnline = false;
     let geminiOnline = false;
     let openaiOnline = false;
@@ -215,7 +177,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         
         mongodbOnline = !!services.mongodb;
         redisOnline = !!services.redis;
-        pineconeOnline = !!services.pinecone || !!providers.pinecone;
         groqOnline = !!services.groq || !!providers.groq;
         geminiOnline = !!providers.gemini;
         openaiOnline = !!providers.openai;
@@ -225,7 +186,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (_) {}
 
     // Fallback detection from client-entered keys if user explicitly supplied any
-    if (pineconeApiKey && pineconeApiKey.trim().length > 10) pineconeOnline = true;
     if (groqApiKey && groqApiKey.trim().length > 10) groqOnline = true;
     if (geminiApiKey && geminiApiKey.trim().length > 10) geminiOnline = true;
     if (openaiApiKey && openaiApiKey.trim().length > 10) openaiOnline = true;
@@ -236,7 +196,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       backend: backendOnline,
       mongodb: mongodbOnline,
       redis: redisOnline,
-      pinecone: pineconeOnline,
       groq: groqOnline,
       gemini: geminiOnline,
       openai: openaiOnline,
@@ -255,27 +214,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resumeData,
         matchResults,
         groqApiKey,
-        pineconeApiKey,
         openaiApiKey,
         anthropicApiKey,
         geminiApiKey,
         openrouterApiKey,
         primaryProvider,
-        chatHistory,
         infraStatus,
         login,
         logout,
         setResume,
         setMatchResults,
         setGroqApiKey,
-        setPineconeApiKey,
         setOpenaiApiKey,
         setAnthropicApiKey,
         setGeminiApiKey,
         setOpenrouterApiKey,
         setPrimaryProvider,
-        addChatMessage,
-        clearChat,
         refreshDiagnostics,
         apiBase,
       }}

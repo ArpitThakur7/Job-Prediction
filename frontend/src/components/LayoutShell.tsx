@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bot,
   Briefcase,
   FileSearch,
   FileText,
@@ -39,10 +38,6 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { name: "Job post reader", href: "/parser", icon: FileSearch, desc: "Pull requirements out of a posting" },
     ],
   },
-  {
-    label: "Help",
-    items: [{ name: "Career coach", href: "/coach", icon: Bot, desc: "Ask about interviews and resumes" }],
-  },
 ];
 
 const footerNav: NavItem[] = [
@@ -66,7 +61,6 @@ const pageTitles: Record<string, string> = {
   "/resume": "Resume studio",
   "/analyzer": "Resume check",
   "/parser": "Job post reader",
-  "/coach": "Career coach",
   "/account": "Account",
   "/settings": "Settings",
   "/settings/salvo": "Job preferences",
@@ -264,7 +258,7 @@ function SideLink({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
-type Infra = { backend: boolean; mongodb: boolean; pinecone: boolean; groq: boolean };
+type Infra = { backend: boolean; mongodb: boolean; groq: boolean };
 
 function ServiceStatus({ status, compact = false }: { status: Infra; compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -272,7 +266,6 @@ function ServiceStatus({ status, compact = false }: { status: Infra; compact?: b
   const services: [string, boolean][] = [
     ["Scoring API", status.backend],
     ["Database", status.mongodb],
-    ["Vector search", status.pinecone],
     ["AI writer", status.groq],
   ];
   const up = services.filter(([, ok]) => ok).length;

@@ -25,7 +25,7 @@ tailored to that one job, using only facts from your own master resume.
 - **Finds jobs without logins.** The Salvo engine reads public listings from Greenhouse, Lever, Ashby,
   RemoteOK, Remotive, Unstop, Hacker News "Who's hiring" and SimplifyJobs, across 147 configured company boards.
 - **Scores every posting against your resume.** One 0–100 fit score with a visible breakdown (skills,
-  experience, role, meaning, location, education), plus an AI review of a job when you ask for one.
+  experience, role, location, education), plus an AI review of a job when you ask for one.
 - **Tailors a resume per job, without inventing anything.** An LLM rewrites your resume for one posting.
   A truth guard then removes any employer, project, skill or number that isn't in your master resume or
   project bank, *before* the PDF is made. The cover letter gets the same check.
@@ -90,7 +90,7 @@ npm --prefix frontend run dev             # Fletch           → http://localhos
 
 Open the app, press **Scan boards**, and your feed fills with scored jobs.
 
-**Docker:** `docker compose up --build` starts the API, frontend, MongoDB, Redis, Kafka and Spark.
+**Docker:** `docker compose up --build` starts the API, frontend, MongoDB, Redis and Kafka.
 Personal files in `data/` are excluded from the image.
 
 ## How it works
@@ -99,7 +99,7 @@ Personal files in `data/` are excluded from the image.
 flowchart LR
     you([You]) --> web["<b>Fletch web app</b><br/>Next.js 16 · React 19<br/>:3000"]
     web -- "scan · tailor · track" --> salvo
-    web -- "resume check · coach · accounts" --> api
+    web -- "resume check · accounts" --> api
     subgraph salvo ["Salvo engine · Node · :4173"]
         boards["8 providers<br/>147 company boards"] --> rules["Basic score<br/>(backend offline)"]
         review["AI review<br/>(on demand, cached)"]
@@ -107,20 +107,19 @@ flowchart LR
         xlsx[("applications.xlsx")]
     end
     subgraph api ["Backend · FastAPI · :8000"]
-        score["POST /match/score-jobs<br/>fit score + MiniLM"]
-        fb["POST /feedback"]
+        score["POST /match/score-jobs<br/>rule-based fit score"]
     end
     boards -- "job text" --> score
     score -- "fit score + parts" --> boards
-    api --- db[("MongoDB · Redis<br/>Pinecone optional")]
+    api --- db[("MongoDB · Redis")]
 ```
 
 | Folder | What's in it |
 |---|---|
 | `frontend/` | The web app: job feed, filters, 3D home, resume studio, tracker |
 | `engine/` | Salvo: board providers, scoring, tailoring, truth guard, tracker |
-| `backend/` | API: fit score, resume parsing, resume quality (ATS) check, auth, feedback |
-| `ml/` | Skill matching, MiniLM similarity, education and seniority helpers |
+| `backend/` | API: fit score, resume parsing, resume quality (ATS) check, auth |
+| `ml/` | Rule-based helpers: skill matching, education and seniority (no ML model) |
 | `scripts/` | Data ingestion and database seeding |
 | `tests/` | Python tests (`tests/unit`, `tests/integration`) and engine tests (`tests/salvo`) |
 | `docs/` | Architecture, decisions, how to add a job board, archived history |
@@ -129,16 +128,15 @@ Adding a job board is the easiest first contribution. See [docs/ADDING_A_PROVIDE
 
 ## How scoring works
 
-Every job gets one fit score from 0 to 100, computed by the backend (`backend/services/fit_scorer.py`)
+Every job gets one fit score from 0 to 100, computed by rules (no ML model) in the backend (`backend/services/fit_scorer.py`)
 against your master resume (`engine/data/resume/resume.md`). The same number is used on every page, and
 each part is shown so the score can explain itself.
 
 | Part | Points | How |
 |---|---|---|
-| Skills | 40 | Job skills found in your resume (whole-word, with aliases). Must-have skills count double; skills under a "nice to have" heading count once |
-| Experience | 20 | Your years vs the years the job asks for (or its title's seniority). A shortfall of 4+ years scores 0 |
-| Role | 15 | How much of the job title your resume covers. A fresher applying to a senior or lead role gets at most 4 |
-| Meaning | 15 | MiniLM similarity of the two texts. If the model can't load, this part is skipped and the rest is rescaled to 100 |
+| Skills | 45 | Job skills found in your resume (whole-word, with aliases). Must-have skills count double; skills under a "nice to have" heading count once |
+| Experience | 25 | Your years vs the years the job asks for (or its title's seniority). A shortfall of 4+ years scores 0 |
+| Role | 20 | How much of the job title your resume covers. A fresher applying to a senior or lead role gets at most 4 |
 | Location | 5 | Remote, or a match with `location.allow` in `engine/config/profile.yaml` |
 | Education | 5 | Your degree level vs the one the job names |
 

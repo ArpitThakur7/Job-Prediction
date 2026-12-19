@@ -76,7 +76,6 @@ async def upload_resume(
     role_type: str = Query("technical"),
     current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
     x_groq_api_key: Optional[str] = Header(None),
-    x_pinecone_api_key: Optional[str] = Header(None),
 ) -> Dict[str, Any]:
     """
     Intake PDF/DOCX/TXT file -> Robust Text Extraction -> Structured Groq Parsing -> ATS Scoring -> Storage.
@@ -112,7 +111,6 @@ async def upload_resume(
             structured=structured,
             ats_score=ats_result,
             filename=file.filename or "resume.pdf",
-            pinecone_api_key=x_pinecone_api_key,
         )
 
         # Default stage set to New

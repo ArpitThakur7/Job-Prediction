@@ -16,7 +16,6 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 from backend.services.structured_extractor import StructuredResumeSchema
-from backend.services.embedder import generate_embedding
 from backend.services.experience import extract_experience_years
 
 logger = logging.getLogger("backend.services.ats_scorer")
@@ -86,16 +85,6 @@ class ATSScoreResult(BaseModel):
     matched_keywords: List[str] = Field(default_factory=list)
     missing_keywords: List[str] = Field(default_factory=list)
     bullet_suggestions: List[BulletSuggestion] = Field(default_factory=list)
-
-
-def _cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
-    import math
-    dot = sum(a * b for a, b in zip(vec1, vec2))
-    norm1 = math.sqrt(sum(a * a for a in vec1))
-    norm2 = math.sqrt(sum(b * b for b in vec2))
-    if norm1 == 0 or norm2 == 0:
-        return 0.0
-    return dot / (norm1 * norm2)
 
 
 def _experience_years(entries) -> float:
@@ -249,20 +238,6 @@ def score_resume_ats(
                     severity="high" if len(missing_kw) > 3 else "medium",
                     category="keyword_match",
                     message=f"Missing {len(missing_kw)} target job skills: {', '.join(missing_kw[:5])}.",
-                )
-            )
-    elif job_description and len(job_description.strip()) > 30:
-        res_vec = generate_embedding(raw_text[:2000])
-        job_vec = generate_embedding(job_description[:2000])
-        sim = _cosine_similarity(res_vec, job_vec)
-
-        keyword_score = min(30.0, max(10.0, sim * 35.0))
-        if sim < 0.50:
-            issues.append(
-                ATSIssue(
-                    severity="medium",
-                    category="keyword_match",
-                    message="Semantic alignment with target job description is moderate. Incorporate specific technical keywords from the job post.",
                 )
             )
     else:

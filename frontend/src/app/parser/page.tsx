@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 
 interface ParsedJob {
@@ -19,7 +18,6 @@ interface ParsedJob {
 }
 
 export default function JobParser() {
-  const router = useRouter();
   const { resumeData } = useApp();
   
   const [activeTab, setActiveTab] = useState<"paste" | "url">("paste");
@@ -196,10 +194,6 @@ export default function JobParser() {
     
     // shortcut: skill overlap only; the real fit score needs the job saved and scored by the backend.
     alert(`${overlap} of ${total} required skills are on your resume (${score}%).`);
-  };
-
-  const handlePrepareInterview = () => {
-    router.push("/coach");
   };
 
   return (
@@ -414,12 +408,6 @@ export default function JobParser() {
               className="flex-1 py-3 rounded-xl text-white font-bold text-xs transition-all bg-emerald-600 hover:bg-emerald-500 select-none cursor-pointer shadow-md text-center"
             >
               ⚡ Match Against My Resume
-            </button>
-            <button
-              onClick={handlePrepareInterview}
-              className="flex-1 py-3 rounded-xl text-white font-bold text-xs transition-all bg-gradient-to-r from-[#4F46E5] to-[#0EA5E9] hover:opacity-95 select-none cursor-pointer shadow-md text-center"
-            >
-              🤖 Prepare Interview Questions
             </button>
           </div>
         </div>

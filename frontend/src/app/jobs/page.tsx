@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import { salvoClient, SalvoJob, SalvoApiError, JobSearchResult } from "@/lib/salvoClient";
 import { jobScore } from "@/lib/jobScore";
-import { sendFeedback } from "@/lib/feedback";
 import JobRowList from "@/components/salvo/JobRowList";
 import JobPreviewDrawer from "@/components/salvo/JobPreviewDrawer";
 import ScanModal from "@/components/salvo/ScanModal";
@@ -159,7 +158,6 @@ export default function JobsPage() {
           addToast({ type: "info", title: "Removed from saved", message: job.title });
         } else {
           next.add(job.url);
-          sendFeedback(job, "save");
           addToast({ type: "success", title: "Saved", message: `${job.title} at ${job.company}` });
         }
         storeSet(SAVED_KEY, next);
@@ -177,7 +175,6 @@ export default function JobsPage() {
           next.delete(job.url);
         } else {
           next.add(job.url);
-          sendFeedback(job, "dismiss");
           addToast({ type: "info", title: "Hidden from your feed", message: job.title });
         }
         storeSet(HIDDEN_KEY, next);
@@ -433,7 +430,6 @@ export default function JobsPage() {
         job={applyJob}
         isOpen={!!applyJob}
         onClose={() => setApplyJob(null)}
-        onApplicationSubmitted={(j) => sendFeedback(j, "apply")}
       />
     </SalvoConnectionGuard>
   );
