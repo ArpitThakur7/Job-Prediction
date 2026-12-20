@@ -6,10 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+# The repo's Pages site is served from the gh-pages branch, so publishing means pushing there.
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -46,28 +45,10 @@ jobs:
           npm run build
           touch out/.nojekyll
 
-      - name: Upload GitHub Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./frontend/out
-
-      - name: Sync to gh-pages Branch (Optional)
+      - name: Publish to the gh-pages Branch
         uses: peaceiris/actions-gh-pages@v4
-        continue-on-error: true
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./frontend/out
           publish_branch: gh-pages
           force_orphan: true
-
-  deploy:
-    name: Deploy to GitHub Pages
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
