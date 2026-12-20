@@ -33,6 +33,7 @@ const backend = createServer((req, res) => {
 });
 
 process.env.SALVO_ROOT = TMP;
+process.env.JOB_HUNT_DIR = join(TMP, 'job-hunt');
 process.env.ML_API_URL = `http://127.0.0.1:${BACKEND_PORT}`;
 const { server } = await import('../../engine/server.mjs');
 

@@ -4,7 +4,7 @@
 //   node job-hunt.mjs add <job.json | ->        one job object or an array (keys = tracker columns, plus "jd")
 //   node job-hunt.mjs update <#> <fields.json | ->
 //   node job-hunt.mjs status [--json]
-//   node job-hunt.mjs cv-build                  CV/cv.json -> <First>_<Last>_CV.tex -> .pdf (old PDF to versions/)
+//   node job-hunt.mjs cv-build [Name_CV_Role.tex]  rebuild that .tex, or CV/cv.json -> <First>_<Last>_CV.tex; old PDF to versions/
 //   node job-hunt.mjs cv-feedback "<request>" "<what changed>"
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -40,7 +40,7 @@ async function main([cmd, ...args]) {
       return console.log(JSON.stringify({ byPortal: s.summary.byPortal, byStatus: s.summary.byStatus }, null, 2));
     }
     case 'cv-build': {
-      const r = await hunt.cvBuild();
+      const r = await hunt.cvBuild(args[0]);
       if (r.versioned) console.log(`previous PDF kept as CV/versions/${r.versioned}`);
       console.log(`built ${r.pdf} (${r.pageCount ?? '?'} page${r.pageCount === 1 ? '' : 's'})`);
       if (r.overLimit) console.log('WARNING: over the page limit (1 page under 8 years, 2 otherwise): cut the oldest or least relevant bullets.');

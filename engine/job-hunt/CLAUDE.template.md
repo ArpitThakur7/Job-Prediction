@@ -1,6 +1,6 @@
 # Job Hunt: rules for every session
 
-This folder is Fletch's Job Hunt section (`engine/data/job-hunt/`). The `/job-hunt` skill in the Fletch project runs it, and the site shows it at `/job-hunt`. Read this file first in every session.
+This folder is Fletch's Job Hunt section (`~/Job Hunt`, i.e. `C:\Users\<you>\Job Hunt`). The `/job-hunt` skill in the Fletch project runs it, and the site shows it at `/job-hunt`. Read this file first in every session.
 
 ## Ground rules (they apply to every phase)
 
@@ -18,7 +18,7 @@ This folder is Fletch's Job Hunt section (`engine/data/job-hunt/`). The `/job-hu
 ## The folder (save every detail here)
 
 ```
-engine/data/job-hunt/
+~/Job Hunt/
 ├── JOB_HUNT_SETUP_FOR_AI.md        the setup guide
 ├── CLAUDE.md                       this file
 ├── setup_log.md                    what was installed, connected and signed in, with dates
@@ -55,7 +55,7 @@ search → shortlist → approval → apply → log → report.
 6. Limit: about 20 applications per board per day. Stop at once on any "unusual activity" warning.
 7. Report (also saved to reports/<date>_run.md): what was searched and how many matches; the approval in their words; "Applied to N jobs today (LinkedIn X, Naukri Y, …). Total so far: T." from `status`; failed jobs or ones needing the candidate; when to run the next search.
 
-Tracker columns: #, Date found, Date applied, Portal, Company, Role, Location, Work mode, Experience required, Salary range (listed), Key skills required (top 5), JD summary (2–3 lines), Why it fits (1 line), Job link, Status, Screening answers given, Expected CTC entered, Notes, Follow-up date.
+Tracker columns: #, Date found, Date applied, Portal, Company, Role, Location, Work mode, Experience required, Salary range (listed), Key skills required (top 5), JD summary (2–3 lines), Why it fits (1 line), Job link, Status, Screening answers given, Expected CTC entered, Notes, Follow-up date, CV used.
 
 ## Updating the CV
 

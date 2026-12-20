@@ -11,7 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-18-job-hunt-section-design.md`
 
 ## Global Constraints
-- Data lives in `engine/data/job-hunt/` (git-ignored). Never overwrite an existing file on `init`.
+- Data lives in `~/Job Hunt` (`JOB_HUNT_DIR` overrides). Never overwrite an existing file on `init`.
 - Tracker columns, in order: #, Date found, Date applied, Portal, Company, Role, Location, Work mode, Experience required, Salary range (listed), Key skills required (top 5), JD summary (2–3 lines), Why it fits (1 line), Job link, Status, Screening answers given, Expected CTC entered, Notes, Follow-up date.
 - Status values: Shortlisted, Applied, Viewed, Interview, Rejected, Offer, Withdrawn, Failed. Portals: LinkedIn, Naukri, Instahyre, Hirist, Foundit, Indeed, Company site.
 - Follow-up date = Date applied + 7 days.

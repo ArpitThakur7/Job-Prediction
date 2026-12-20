@@ -568,9 +568,10 @@ async function handleDownload(url, res) {
 }
 
 // Job Hunt section: read-only. The /job-hunt skill (a Claude session) does all the writing.
-async function handleJobHuntFile(res, kind) {
+async function handleJobHuntFile(res, kind, url) {
   const s = await jobHunt.status();
-  const name = kind === 'cv' ? s.cv?.pdf : s.initialized && jobHunt.TRACKER;
+  // A CV is served only if it is one of the listed role CVs, so ?name= can't reach other files.
+  const name = kind === 'cv' ? s.cv?.pdfs.find((f) => f === url.searchParams.get('name')) : s.initialized && jobHunt.TRACKER;
   const filePath = name && join(jobHunt.huntDir(), kind === 'cv' ? 'CV' : '', name);
   if (!filePath || !existsSync(filePath)) return sendJson(res, 404, { error: kind === 'cv' ? 'No CV built yet' : 'No tracker yet' });
   const data = await readFile(filePath);
@@ -667,7 +668,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/files/download') return await handleDownload(url, res);
     if (url.pathname === '/api/job-hunt' && req.method === 'GET') return sendJson(res, 200, await jobHunt.status());
     const huntFile = url.pathname.match(/^\/api\/job-hunt\/(cv|tracker)$/);
-    if (huntFile && req.method === 'GET') return await handleJobHuntFile(res, huntFile[1]);
+    if (huntFile && req.method === 'GET') return await handleJobHuntFile(res, huntFile[1], url);
 
     sendJson(res, 404, { error: 'Route not found' });
   } catch (err) {

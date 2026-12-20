@@ -35,7 +35,7 @@ export default function JobHuntPage() {
   const setup: [string, boolean][] = data?.initialized
     ? [
         ["Job Hunt folder", true],
-        ["CV approved and built", Boolean(data.cv?.pdf)],
+        ["CV approved and built", Boolean(data.cv?.pdfs.length)],
         ["Preferences saved", Boolean(data.profileSaved)],
         ["Tracker created", true],
         ["First shortlist", rows.length > 0],
@@ -61,11 +61,11 @@ export default function JobHuntPage() {
               <Download size={14} aria-hidden /> Tracker (.xlsx)
             </a>
           )}
-          {data?.cv?.pdf && (
-            <a href={salvoClient.getJobHuntFileUrl("cv")} target="_blank" rel="noreferrer" className="btn-line !py-2 !px-3 text-sm">
-              <FileText size={14} aria-hidden /> {data.cv.pdf}
+          {data?.cv?.pdfs.map((pdf) => (
+            <a key={pdf} href={salvoClient.getJobHuntFileUrl("cv", pdf)} target="_blank" rel="noreferrer" className="btn-line !py-2 !px-3 text-sm">
+              <FileText size={14} aria-hidden /> {pdf.replace(/\.pdf$/, "").replace(/_/g, " ")}
             </a>
-          )}
+          ))}
         </header>
 
         {error && <p role="alert" className="text-sm" style={{ color: "var(--fit-low)" }}>{error}</p>}
@@ -140,17 +140,17 @@ export default function JobHuntPage() {
                           <td className="px-3 py-2 tabular">{r["#"]}</td>
                           <td className="px-3 py-2">
                             <span className="font-semibold">{r.Role}</span>
-                            {r["Why it fits (1 line)"] && <span className="block text-xs mt-0.5" style={muted}>{r["Why it fits (1 line)"]}</span>}
+                            {r["Why it fits"] && <span className="block text-xs mt-0.5" style={muted}>{r["Why it fits"]}</span>}
                           </td>
                           <td className="px-3 py-2">{r.Company}</td>
                           <td className="px-3 py-2">{r.Location}</td>
                           <td className="px-3 py-2">{r["Work mode"]}</td>
                           <td className="px-3 py-2">{r.Portal}</td>
                           <td className="px-3 py-2">
-                            <span style={{ color: r.Status === "Failed" || r.Status === "Rejected" ? "var(--fit-low)" : r.Status === "Shortlisted" ? "inherit" : "var(--fit-high)" }}>
+                            <span style={{ color: r.Status === "Failed" || r.Status === "Rejected" ? "var(--fit-low)" : STATUSES.slice(1).includes(r.Status) ? "var(--fit-high)" : "inherit" }}>
                               {STATUSES.includes(r.Status) ? r.Status : r.Status || "—"}
                             </span>
-                            {r.Status === "Failed" && r.Notes && <span className="block text-xs mt-0.5" style={muted}>{r.Notes}</span>}
+                            {r.Status !== "Applied" && r.Notes && <span className="block text-xs mt-0.5" style={muted}>{r.Notes}</span>}
                           </td>
                           <td className="px-3 py-2 tabular">{r["Date applied"] || "—"}</td>
                           <td className="px-3 py-2 tabular">{r["Follow-up date"] || "—"}</td>

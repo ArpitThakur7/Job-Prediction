@@ -5,7 +5,7 @@ description: Run Fletch's Job Hunt section for the candidate (setup, IIT Bombay 
 
 # Job Hunt
 
-The folder is `engine/data/job-hunt/` (git-ignored). **First read `engine/data/job-hunt/CLAUDE.md`: its Ground rules bind every step.** If the folder doesn't exist, run `node engine/job-hunt.mjs init` and log Phase 0. `node engine/job-hunt.mjs` with no arguments lists commands. Log each setup step with `node engine/job-hunt.mjs log "<step>" "<✅|❌|⚠️>" "<note>"`.
+The folder is `~/Job Hunt` (`C:\Users\<you>\Job Hunt`, outside the repo; `JOB_HUNT_DIR` overrides it). **First read its `CLAUDE.md`: its Ground rules bind every step.** If the folder doesn't exist, run `node engine/job-hunt.mjs init` and log Phase 0. `node engine/job-hunt.mjs` with no arguments lists commands. Log each setup step with `node engine/job-hunt.mjs log "<step>" "<✅|❌|⚠️>" "<note>"`.
 
 This is Windows 11: `~` is `C:\Users\<user>`, use `python` (not `python3`), no Homebrew.
 

@@ -17,7 +17,7 @@ const job = {
   Location: 'Bengaluru',
   'Work mode': 'Hybrid',
   'Job link': 'https://example.com/jobs/1',
-  'Why it fits (1 line)': 'Node and Postgres match',
+  'Why it fits': 'Node and Postgres match',
   jd: 'Full description text',
 };
 
@@ -83,5 +83,40 @@ test('cv-build versions the previous PDF before rebuilding', { skip: !(await (aw
   const second = await hunt.cvBuild();
   assert.equal(second.versioned, 'Asha_Rao_CV_v1.pdf');
   assert.ok(existsSync(join(dir, 'CV/versions/Asha_Rao_CV_v1.pdf')));
-  assert.equal((await hunt.status()).cv.pdf, 'Asha_Rao_CV.pdf');
+  assert.deepEqual((await hunt.status()).cv.pdfs, ['Asha_Rao_CV.pdf']);
 });
+
+test("a tracker another session made is edited in place: its columns, styling and Summary survive", async () => {
+  const ExcelJS = createRequire(new URL('../../engine/package.json', import.meta.url))('exceljs');
+  const own = await mkdtemp(join(tmpdir(), 'job-hunt-foreign-'));
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Applications');
+  ws.addRow(['#', 'Company', 'Role', 'Portal', 'Job link', 'Status', 'Date applied', 'Follow-up date', 'CV used', 'Notes']);
+  ws.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
+  ws.addRow([1, 'Example Co', 'Data Scientist', 'Instahyre', 'https://example.com/k', 'Needs Arpit', '', '', 'CV/A_CV_DataScience.pdf', 'asks joining days']);
+  ws.addRow([2, 'Ecordon', 'Intern', 'Naukri', 'https://example.com/e', 'Skipped', '', '', '', 'stipend after assessment']);
+  wb.addWorksheet('Summary').addRow(['Metric', 'Count']);
+  await wb.xlsx.writeFile(join(own, hunt.TRACKER));
+
+  process.env.JOB_HUNT_DIR = own;
+  try {
+    await (await import('node:fs/promises')).mkdir(join(own, 'jobs'));
+    assert.deepEqual(await hunt.addJob({ Company: 'Zap', Role: 'Data Engineer', Portal: 'Naukri', 'Job link': 'https://example.com/z', 'CV used': 'CV/A_CV_DataEngineering.pdf' }), { added: true, row: 3 });
+    await hunt.updateJob(1, { Status: 'Applied', 'Date applied': '2026-12-19' });
+    const s = await hunt.status();
+    assert.equal(s.rows[0]['Follow-up date'], '2026-12-26');
+    assert.equal(s.rows[0]['CV used'], 'CV/A_CV_DataScience.pdf');
+    assert.equal(s.rows[2]['CV used'], 'CV/A_CV_DataEngineering.pdf');
+    assert.equal(s.summary.byStatus.Applied, 1);
+    assert.equal(s.summary.byStatus.Skipped, 1); // statuses outside the guide's list still count
+
+    const back = new ExcelJS.Workbook();
+    await back.xlsx.readFile(join(own, hunt.TRACKER));
+    assert.equal(back.getWorksheet('Applications').getCell('A1').fill.fgColor.argb, 'FFFFFF00');
+    assert.equal(back.getWorksheet('Summary').getCell('A1').text, 'Metric');
+    await assert.rejects(hunt.addJob({ Company: 'X', Role: 'Y', 'Job link': 'https://e.com/y', 'Salary range (listed)': '5 LPA' }), /Unknown tracker column/);
+  } finally {
+    process.env.JOB_HUNT_DIR = dir;
+  }
+});
+

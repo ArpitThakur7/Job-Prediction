@@ -1,28 +1,29 @@
-// The Job Hunt section: one folder (engine/data/job-hunt, git-ignored) laid out
+// The Job Hunt section: one folder (~/Job Hunt, as the guide says; JOB_HUNT_DIR overrides) laid out
 // as the Job Hunt setup guide's Phase 0 describes, and the Excel tracker of its
 // Phase 6.1. Claude sessions running the /job-hunt skill call this through
 // engine/job-hunt.mjs; the site's /job-hunt page reads status().
 import ExcelJS from 'exceljs';
 import { mkdir, writeFile, readFile, readdir, appendFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
+import { homedir } from 'node:os';
 import { ROOT } from './config.mjs';
 import { toIitbTex, templatePreamble, compileTex } from './iitb-latex.mjs';
 
-export const huntDir = () => process.env.JOB_HUNT_DIR || join(ROOT, 'data/job-hunt');
+// Outside the repo so it survives branch switches and worktree clean-ups, and is never committed.
+export const huntDir = () => process.env.JOB_HUNT_DIR || join(homedir(), 'Job Hunt');
 const inHunt = (...parts) => join(huntDir(), ...parts);
 
 export const TRACKER = 'Job Applications Tracker.xlsx';
 export const COLUMNS = [
   '#', 'Date found', 'Date applied', 'Portal', 'Company', 'Role', 'Location', 'Work mode',
-  'Experience required', 'Salary range (listed)', 'Key skills required (top 5)', 'JD summary (2–3 lines)',
-  'Why it fits (1 line)', 'Job link', 'Status', 'Screening answers given', 'Expected CTC entered', 'Notes',
-  'Follow-up date',
+  'Experience required', 'Salary range (listed)', 'Key skills required', 'JD summary', 'Why it fits', 'Job link',
+  'Status', 'Screening answers given', 'Expected CTC entered', 'Notes', 'Follow-up date', 'CV used',
 ];
 export const STATUSES = ['Shortlisted', 'Applied', 'Viewed', 'Interview', 'Rejected', 'Offer', 'Withdrawn', 'Failed'];
 export const PORTALS = ['LinkedIn', 'Naukri', 'Instahyre', 'Hirist', 'Foundit', 'Indeed', 'Company site'];
 const MAX_ROW = 2000;
-const col = (name) => String.fromCharCode(65 + COLUMNS.indexOf(name)); // all 19 fit in A–S
+const col = (name) => String.fromCharCode(65 + COLUMNS.indexOf(name)); // all 20 fit in A–T
 
 export const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
 export function addDays(date, n) {
@@ -49,7 +50,7 @@ export async function init() {
   }
   const claudeTemplate = join(ROOT, 'job-hunt/CLAUDE.template.md');
   if (!existsSync(inHunt('CLAUDE.md')) && existsSync(claudeTemplate)) await copyFile(claudeTemplate, inHunt('CLAUDE.md'));
-  if (!existsSync(inHunt(TRACKER))) await saveTracker([]);
+  if (!existsSync(inHunt(TRACKER))) await createTracker();
   return huntDir();
 }
 
@@ -57,77 +58,87 @@ const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
 export const appendLog = (step, result, note = '') =>
   appendFile(inHunt('setup_log.md'), `| ${today()} | ${cell(step)} | ${cell(result)} | ${cell(note)} |\n`);
 
-async function loadRows() {
+// Columns are found by the header row's own text, so a tracker another session made (column order, extra columns,
+// formatting, its own Summary sheet) is read and edited in place, never rebuilt.
+async function loadTracker() {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(inHunt(TRACKER));
   const ws = wb.getWorksheet('Applications');
+  const headers = {};
+  ws.getRow(1).eachCell((c, i) => { headers[c.text.trim()] = i; });
   const rows = [];
   ws.eachRow((row, n) => {
     if (n === 1) return;
-    const r = Object.fromEntries(COLUMNS.map((c, i) => [c, row.getCell(i + 1).text]));
+    const r = Object.fromEntries(Object.entries(headers).map(([h, i]) => [h, row.getCell(i).text]));
     r['#'] = Number(r['#']);
+    r._row = n;
     rows.push(r);
   });
-  return rows;
+  return { wb, ws, headers, rows };
+}
+
+async function saveTracker(wb) {
+  wb.calcProperties.fullCalcOnLoad = true; // Summary formulas recalculate when Excel opens it
+  await wb.xlsx.writeFile(inHunt(TRACKER));
 }
 
 function summarize(rows) {
   const applied = rows.filter((r) => r['Date applied']);
   const byPortal = Object.fromEntries(PORTALS.map((p) => [p, applied.filter((r) => r.Portal === p).length]));
-  const byStatus = Object.fromEntries(STATUSES.map((s) => [s, rows.filter((r) => r.Status === s).length]));
+  // Every status present is counted, including ones outside the guide's list (e.g. "Needs Arpit").
+  const byStatus = Object.fromEntries([...new Set([...STATUSES, ...rows.map((r) => r.Status).filter(Boolean)])]
+    .map((st) => [st, rows.filter((r) => r.Status === st).length]));
   return { total: rows.length, applied: applied.length, byPortal, byStatus };
 }
 
-async function saveTracker(rows) {
+async function createTracker() {
   const wb = new ExcelJS.Workbook();
-  wb.calcProperties.fullCalcOnLoad = true;
   const ws = wb.addWorksheet('Applications', { views: [{ state: 'frozen', ySplit: 1 }] });
   ws.addRow(COLUMNS).font = { bold: true };
-  for (const r of rows) ws.addRow(COLUMNS.map((c) => r[c] ?? ''));
   ws.columns.forEach((c, i) => { c.width = [4, 12, 12, 13, 22, 28][i] ?? 20; });
   const list = (values) => ({ type: 'list', allowBlank: true, formulae: [`"${values.join(',')}"`] });
   ws.dataValidations.add(`${col('Status')}2:${col('Status')}${MAX_ROW}`, list(STATUSES));
   ws.dataValidations.add(`${col('Portal')}2:${col('Portal')}${MAX_ROW}`, list(PORTALS));
 
-  // Formulas so the sheet stays right when edited by hand; results so readers that don't recalculate see numbers too.
-  const s = summarize(rows);
   const range = (name) => `Applications!${col(name)}2:${col(name)}${MAX_ROW}`;
   const sum = wb.addWorksheet('Summary');
-  sum.addRow(['Total applied', { formula: `COUNTA(${range('Date applied')})`, result: s.applied }]);
-  sum.addRow(['Total jobs tracked', { formula: `COUNTA(${range('#')})`, result: s.total }]);
+  sum.addRow(['Total applied', { formula: `COUNTA(${range('Date applied')})`, result: 0 }]);
+  sum.addRow(['Total jobs tracked', { formula: `COUNTA(${range('#')})`, result: 0 }]);
   sum.addRow([]);
   sum.addRow(['Applied by portal']).font = { bold: true };
-  for (const p of PORTALS) {
-    sum.addRow([p, { formula: `COUNTIFS(${range('Portal')},"${p}",${range('Date applied')},"<>")`, result: s.byPortal[p] }]);
-  }
+  for (const p of PORTALS) sum.addRow([p, { formula: `COUNTIFS(${range('Portal')},"${p}",${range('Date applied')},"<>")`, result: 0 }]);
   sum.addRow([]);
   sum.addRow(['By status']).font = { bold: true };
-  for (const st of STATUSES) sum.addRow([st, { formula: `COUNTIF(${range('Status')},"${st}")`, result: s.byStatus[st] }]);
+  for (const st of STATUSES) sum.addRow([st, { formula: `COUNTIF(${range('Status')},"${st}")`, result: 0 }]);
   sum.getColumn(1).width = 22;
-  await wb.xlsx.writeFile(inHunt(TRACKER));
+  await saveTracker(wb);
 }
 
-function checkFields(fields) {
-  for (const k of Object.keys(fields)) if (k !== 'jd' && !COLUMNS.includes(k)) throw new Error(`Unknown tracker column "${k}"`);
+function checkFields(fields, headers) {
+  for (const k of Object.keys(fields)) if (k !== 'jd' && !(k in headers)) throw new Error(`Unknown tracker column "${k}"`);
   if (fields.Status && !STATUSES.includes(fields.Status)) throw new Error(`Status must be one of ${STATUSES.join(', ')}`);
   if (fields.Portal && !PORTALS.includes(fields.Portal)) throw new Error(`Portal must be one of ${PORTALS.join(', ')}`);
 }
 
+const writeCells = (row, headers, fields) => {
+  for (const [k, v] of Object.entries(fields)) if (k in headers) row.getCell(headers[k]).value = k === '#' ? Number(v) : String(v ?? '');
+};
+
 // Adds a shortlisted job (tracker row + jobs/<date>_<Company>_<Role>.md). A link already in the tracker is skipped.
 export async function addJob(job) {
-  checkFields(job);
+  const { wb, ws, headers, rows } = await loadTracker();
+  checkFields(job, headers);
   if (!job['Job link'] || !job.Company || !job.Role) throw new Error('A job needs Company, Role and Job link');
-  const rows = await loadRows();
   const link = job['Job link'].trim();
-  const existing = rows.find((r) => r['Job link'].trim() === link);
+  const existing = rows.find((r) => (r['Job link'] || '').trim() === link);
   if (existing) return { added: false, row: existing['#'] };
 
   const { jd = '', ...fields } = job;
-  const row = { ...fields, '#': rows.length ? Math.max(...rows.map((r) => r['#'])) + 1 : 1, 'Date found': fields['Date found'] || today(), Status: fields.Status || 'Shortlisted' };
-  rows.push(row);
-  await saveTracker(rows);
+  const row = { ...fields, '#': rows.length ? Math.max(...rows.map((r) => r['#'] || 0)) + 1 : 1, 'Date found': fields['Date found'] || today(), Status: fields.Status || 'Shortlisted' };
+  writeCells(ws.getRow((rows.at(-1)?._row ?? 1) + 1), headers, row);
+  await saveTracker(wb);
 
-  const lines = ['Role', 'Company', 'Location', 'Work mode', 'Experience required', 'Salary range (listed)', 'Job link', 'Portal', 'Why it fits (1 line)']
+  const lines = ['Role', 'Company', 'Location', 'Work mode', 'Experience required', 'Salary range (listed)', 'Job link', 'Portal', 'Why it fits']
     .map((k) => `- **${k}:** ${row[k] || 'not listed'}`);
   await writeFile(inHunt('jobs', jobFileName(row['Date found'], row.Company, row.Role)),
     `# ${row.Role} at ${row.Company}\n\n${lines.join('\n')}\n\n## Full job description\n\n${jd || '(not captured)'}\n`);
@@ -135,33 +146,38 @@ export async function addJob(job) {
 }
 
 export async function updateJob(n, fields) {
-  checkFields(fields);
-  const rows = await loadRows();
+  const { wb, ws, headers, rows } = await loadTracker();
+  checkFields(fields, headers);
   const row = rows.find((r) => r['#'] === Number(n));
   if (!row) throw new Error(`No row #${n} in the tracker`);
-  delete fields.jd;
-  Object.assign(row, fields);
-  if (row.Status === 'Applied' && !row['Date applied']) row['Date applied'] = today();
-  if (row['Date applied'] && !row['Follow-up date']) row['Follow-up date'] = addDays(row['Date applied'], 7);
-  await saveTracker(rows);
-  return row;
+  const { jd, ...changes } = fields;
+  if ((changes.Status || row.Status) === 'Applied' && !(changes['Date applied'] || row['Date applied'])) changes['Date applied'] = today();
+  const applied = changes['Date applied'] || row['Date applied'];
+  if (applied && !(changes['Follow-up date'] || row['Follow-up date'])) changes['Follow-up date'] = addDays(applied, 7);
+  writeCells(ws.getRow(row._row), headers, changes);
+  await saveTracker(wb);
+  const { _row, ...updated } = { ...row, ...changes };
+  return updated;
 }
 
-// CV/cv.json is the CV's single source; <First>_<Last>_CV.tex is regenerated from it on every build.
-export async function cvBuild() {
-  const cv = JSON.parse(await readFile(inHunt('CV/cv.json'), 'utf8'));
-  const base = `${slug(cv.identity?.name || 'My').replace(/-/g, '_')}_CV`;
+// With texName (e.g. Arpit_Thakur_CV_AIML.tex), rebuilds that hand-edited .tex. Without it, CV/cv.json is the source
+// and <First>_<Last>_CV.tex is regenerated from it. Either way the previous PDF moves to versions/ first.
+export async function cvBuild(texName) {
+  if (texName && (basename(texName) !== texName || !texName.endsWith('.tex'))) throw new Error('Give the .tex file name inside CV/, e.g. Name_CV.tex');
+  const cv = texName ? null : JSON.parse(await readFile(inHunt('CV/cv.json'), 'utf8'));
+  const base = texName ? texName.replace(/\.tex$/, '') : `${slug(cv.identity?.name || 'My').replace(/-/g, '_')}_CV`;
   const tex = inHunt('CV', `${base}.tex`);
   const pdf = inHunt('CV', `${base}.pdf`);
+  if (texName && !existsSync(tex)) throw new Error(`No CV/${texName}`);
   let versioned = null;
   if (existsSync(pdf)) {
     const n = (await readdir(inHunt('CV/versions'))).filter((f) => f.startsWith(`${base}_v`) && f.endsWith('.pdf')).length + 1;
     versioned = `${base}_v${n}.pdf`;
     await copyFile(pdf, inHunt('CV/versions', versioned));
   }
-  await writeFile(tex, toIitbTex(cv, await templatePreamble(inHunt('CV/resume_template.tex'))));
+  if (cv) await writeFile(tex, toIitbTex(cv, await templatePreamble(inHunt('CV/resume_template.tex'))));
   const { pageCount } = await compileTex(tex);
-  const limit = (cv.yearsOfExperience || 0) >= 8 ? 2 : 1; // guide 4.2: 1 page under 8 years, 2 at most otherwise
+  const limit = (cv?.yearsOfExperience || 0) >= 8 ? 2 : 1; // guide 4.2: 1 page under 8 years, 2 at most otherwise
   return { tex, pdf, pageCount, versioned, overLimit: pageCount > limit };
 }
 
@@ -174,7 +190,7 @@ const readIf = async (p) => (existsSync(p) ? readFile(p, 'utf8') : null);
 
 export async function status() {
   if (!existsSync(inHunt(TRACKER))) return { initialized: false, dir: huntDir() };
-  const rows = await loadRows();
+  const rows = (await loadTracker()).rows.map(({ _row, ...r }) => r);
   const cvFiles = existsSync(inHunt('CV')) ? await readdir(inHunt('CV')) : [];
   const reports = existsSync(inHunt('reports')) ? (await readdir(inHunt('reports'))).filter((f) => f.endsWith('.md')).sort() : [];
   const latest = reports.at(-1);
@@ -185,7 +201,7 @@ export async function status() {
     rows,
     summary: summarize(rows),
     cv: {
-      pdf: cvFiles.find((f) => /_CV\.pdf$/.test(f)) || null,
+      pdfs: cvFiles.filter((f) => /_CV(_[A-Za-z0-9]+)?\.pdf$/.test(f)), // one per role CV, e.g. Name_CV_AIML.pdf
       versions: existsSync(inHunt('CV/versions')) ? (await readdir(inHunt('CV/versions'))).length : 0,
     },
     profileSaved: Boolean(profile && !profile.includes('(not filled in yet')),

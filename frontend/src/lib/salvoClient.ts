@@ -124,7 +124,7 @@ export interface JobHuntStatus {
   dir: string;
   rows?: JobHuntRow[];
   summary?: { total: number; applied: number; byPortal: Record<string, number>; byStatus: Record<string, number> };
-  cv?: { pdf: string | null; versions: number };
+  cv?: { pdfs: string[]; versions: number };
   profileSaved?: boolean;
   latestReport?: { name: string; text: string } | null;
   setupLog?: string | null;
@@ -384,8 +384,8 @@ export const salvoClient = {
     return safeFetch("/api/job-hunt");
   },
 
-  getJobHuntFileUrl(kind: "cv" | "tracker") {
-    return `${SALVO_API_URL}/api/job-hunt/${kind}`;
+  getJobHuntFileUrl(kind: "cv" | "tracker", name?: string) {
+    return `${SALVO_API_URL}/api/job-hunt/${kind}${name ? `?name=${encodeURIComponent(name)}` : ""}`;
   },
 
   async getProfile() {
