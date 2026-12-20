@@ -72,7 +72,8 @@ function isActive(pathname: string, href: string) {
 }
 
 export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const pathname = usePathname();
+  // The static export (GitHub Pages) uses trailing slashes: "/jobs/" is the job feed, not a job.
+  const pathname = usePathname().replace(/(.)\/$/, "$1");
   const { infraStatus, user, token, authReady, logout } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
 

@@ -37,8 +37,12 @@ jobs:
       - name: Build Next.js Static Export
         working-directory: frontend
         env:
+          NEXT_EXPORT: "true"
           NEXT_PUBLIC_BASE_PATH: "/Job-Prediction"
+        # The local-only API fallback routes and the /jobs/[id] page need a server; the static
+        # site has none, and its links use /jobs/detail?url= instead.
         run: |
+          rm -rf src/app/api "src/app/jobs/[id]/page.tsx"
           npm run build
           touch out/.nojekyll
 

@@ -196,7 +196,8 @@ async function safeFetch(endpoint: string, init?: RequestInit): Promise<any> {
     // If engine is unreachable and in browser, attempt fallback via Next.js internal route
     if (typeof window !== "undefined") {
       try {
-        if (endpoint.startsWith("/api/jobs")) {
+        // Only GET /api/jobs has a Next fallback route; the search endpoint does not.
+        if (/^\/api\/jobs(\?|$)/.test(endpoint)) {
           const fallbackEndpoint = endpoint.replace(/^\/api\/jobs/, "/api/salvo/jobs");
           res = await fetch(fallbackEndpoint, init);
         } else if (endpoint.startsWith("/api/health")) {

@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  ...(process.env.NEXT_EXPORT === "true" ? { output: "export" as const } : {}),
+  // Static export (GitHub Pages): each page becomes folder/index.html so /jobs and /jobs/detail both resolve.
+  ...(process.env.NEXT_EXPORT === "true" ? { output: "export" as const, trailingSlash: true } : {}),
   images: {
     unoptimized: true,
   },
