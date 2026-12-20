@@ -19,15 +19,17 @@ export default function JobHuntPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    salvoClient
-      .getJobHunt()
-      .then((d) => { setData(d); setError(null); })
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
-  useEffect(load, [load]);
+  const fetchData = useCallback(
+    () =>
+      salvoClient
+        .getJobHunt()
+        .then((d) => { setData(d); setError(null); })
+        .catch((e: Error) => setError(e.message))
+        .finally(() => setLoading(false)),
+    [],
+  );
+  useEffect(() => { fetchData(); }, [fetchData]);
+  const load = () => { setLoading(true); fetchData(); };
 
   const rows = data?.rows ?? [];
   const shortlisted = rows.filter((r) => r.Status === "Shortlisted");
@@ -47,8 +49,9 @@ export default function JobHuntPage() {
       <div className="max-w-[1400px] mx-auto space-y-10 pb-10">
         <header className="flex flex-wrap items-end gap-4">
           <div className="flex-1 min-w-[260px]">
-            <h1 className="font-display text-4xl font-light">Job Hunt</h1>
-            <p className="mt-2 text-sm max-w-2xl" style={muted}>
+            {/* The shell header already shows "Job Hunt"; the h1 is for screen readers. */}
+            <h1 className="sr-only">Job Hunt</h1>
+            <p className="text-sm max-w-2xl" style={muted}>
               Claude runs this section: type <code className="font-mono">/job-hunt</code> in a Claude session in this project. It searches LinkedIn, Naukri,
               Instahyre, Hirist, Foundit and Indeed, shortlists jobs here, and applies only to the ones you approve.
             </p>
@@ -96,7 +99,7 @@ export default function JobHuntPage() {
               {[
                 ["Applied", s.applied],
                 ["Tracked", s.total],
-                ["Waiting for approval", s.byStatus.Shortlisted ?? 0],
+                ["Shortlisted, not applied", s.byStatus.Shortlisted ?? 0],
                 ["Interviews", s.byStatus.Interview ?? 0],
                 ["Offers", s.byStatus.Offer ?? 0],
               ].map(([label, n]) => (
@@ -116,8 +119,8 @@ export default function JobHuntPage() {
 
             {shortlisted.length > 0 && (
               <p className="text-sm">
-                <strong>{shortlisted.length} shortlisted job{shortlisted.length === 1 ? "" : "s"}</strong> waiting for your approval. Tell Claude which
-                to apply to, for example &ldquo;Apply to 1, 2 and 5&rdquo;.
+                <strong>{`${shortlisted.length} shortlisted job${shortlisted.length === 1 ? "" : "s"}`}</strong>{" "}
+                not applied to yet. To approve, tell Claude which ones, for example &ldquo;Apply to 1, 2 and 5&rdquo;.
               </p>
             )}
 
@@ -138,9 +141,9 @@ export default function JobHuntPage() {
                       {rows.map((r) => (
                         <tr key={r["#"]} className="border-b last:border-b-0 align-top" style={line}>
                           <td className="px-3 py-2 tabular">{r["#"]}</td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2 min-w-[260px]">
                             <span className="font-semibold">{r.Role}</span>
-                            {r["Why it fits"] && <span className="block text-xs mt-0.5" style={muted}>{r["Why it fits"]}</span>}
+                            {r["Why it fits"] && <span className="block text-xs mt-0.5 line-clamp-2" title={r["Why it fits"]} style={muted}>{r["Why it fits"]}</span>}
                           </td>
                           <td className="px-3 py-2">{r.Company}</td>
                           <td className="px-3 py-2">{r.Location}</td>
@@ -150,10 +153,10 @@ export default function JobHuntPage() {
                             <span style={{ color: r.Status === "Failed" || r.Status === "Rejected" ? "var(--fit-low)" : STATUSES.slice(1).includes(r.Status) ? "var(--fit-high)" : "inherit" }}>
                               {STATUSES.includes(r.Status) ? r.Status : r.Status || "—"}
                             </span>
-                            {r.Status !== "Applied" && r.Notes && <span className="block text-xs mt-0.5" style={muted}>{r.Notes}</span>}
+                            {r.Status !== "Applied" && r.Notes && <span className="block text-xs mt-0.5 line-clamp-2 min-w-[160px]" title={r.Notes} style={muted}>{r.Notes}</span>}
                           </td>
-                          <td className="px-3 py-2 tabular">{r["Date applied"] || "—"}</td>
-                          <td className="px-3 py-2 tabular">{r["Follow-up date"] || "—"}</td>
+                          <td className="px-3 py-2 tabular whitespace-nowrap">{r["Date applied"] || "—"}</td>
+                          <td className="px-3 py-2 tabular whitespace-nowrap">{r["Follow-up date"] || "—"}</td>
                           <td className="px-3 py-2">
                             {r["Job link"] && (
                               <a href={r["Job link"]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 link-underline">
