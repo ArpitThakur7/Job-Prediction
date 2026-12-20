@@ -1,0 +1,4 @@
+:HL["/Job-Prediction/_next/static/chunks/0ev0blv51cqub.css","style"]
+:HL["/Job-Prediction/_next/static/media/f99c309598d4ef8a.p.2mx8o19a7jz1u.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/Job-Prediction/_next/static/media/fa0520225c6f3d07-s.p.33u8lzvd44aqk.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"analyzer","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"owB19OLeRiwYZVwJKktRr"}
