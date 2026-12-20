@@ -4,47 +4,52 @@
 
 **Every job scored against your resume. Every application made for its target.**
 
-Fletch scans public job boards, ranks each posting by how well it fits you, and writes a resume
-tailored to that one job, using only facts from your own master resume.
+Fletch scans public job boards around the world, ranks each posting by how well it fits your resume,
+and writes a resume tailored to that one job, using only facts from your own master resume.
 
 [![CI](https://github.com/ArpitThakur7/Job-Prediction/actions/workflows/ci.yml/badge.svg)](https://github.com/ArpitThakur7/Job-Prediction/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/ArpitThakur7/Job-Prediction/actions/workflows/codeql.yml/badge.svg)](https://github.com/ArpitThakur7/Job-Prediction/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/demo-GitHub_Pages-2ea44f)](https://arpitthakur7.github.io/Job-Prediction/)
 
-[Live demo](https://arpitthakur7.github.io/Job-Prediction/) · [Screenshots](#screenshots) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [How scoring works](#how-scoring-works) · [Security](SECURITY.md)
+[Live demo](https://arpitthakur7.github.io/Job-Prediction/) · [Screenshots](#screenshots) · [Quickstart](#quickstart) · [Job sources](#job-sources) · [Filters](#filters) · [How scoring works](#how-scoring-works) · [Security](SECURITY.md)
 
 <sub>Formerly <em>Job Prediction</em>. <strong>Fletch</strong> is the app; <strong>Salvo</strong> is its engine that scans job boards.</sub>
 
-<img src="docs/screenshots/demo.gif" width="900" alt="Fletch demo: the 3D home shows scored jobs around your resume; the feed is filtered by skill, fit and remote; a job opens with both scores and why it matched" />
+<img src="docs/screenshots/demo.gif" width="900" alt="Fletch: the home page turns scored jobs into a city of towers; the job feed lists 13,650 jobs by fit; filters narrow them; a job opens with its score broken down" />
 
 </div>
 
 ## What it does
 
-- **Finds jobs without logins.** The Salvo engine reads public listings from Greenhouse, Lever, Ashby,
-  RemoteOK, Remotive, Unstop, Hacker News "Who's hiring" and SimplifyJobs, across 147 configured company boards.
+- **Scans first, asks nothing.** Press **Scan job boards** and the scan starts. There's no preferences form:
+  every posting from the last 21 days is kept (about 13,000 in a full scan), and you narrow them down afterwards.
+- **Finds jobs worldwide without logins.** 18 sources: company job systems (Greenhouse, Lever, Ashby,
+  SmartRecruiters, Recruitee, Workable, Workday), remote boards (We Work Remotely, Himalayas, Jobicy,
+  RemoteOK, Remotive), Europe (Arbeitnow), India (Unstop), Hacker News "Who's hiring", SimplifyJobs, and
+  optionally Adzuna and Jooble. See [Job sources](#job-sources).
+- **Filters after the scan.** Search, location, minimum fit, date posted, work mode, job type, level,
+  topic, company, words to hide, and job board. The engine does the filtering, so 13,000 jobs stay fast.
 - **Scores every posting against your resume.** One 0–100 fit score with a visible breakdown (skills,
   experience, role, location, education), plus an AI review of a job when you ask for one.
-- **Tailors a resume per job, without inventing anything.** An LLM rewrites your resume for one posting.
-  A truth guard then removes any employer, project, skill or number that isn't in your master resume or
-  project bank, *before* the PDF is made. The cover letter gets the same check.
+- **Tailors a resume per job, without inventing anything.** An LLM rewrites your resume for one posting in
+  the IIT Bombay format. A truth guard then removes any employer, project, skill or number that isn't in your
+  master resume or project bank, *before* the PDF is made. The cover letter gets the same check.
 - **Helps you apply, never applies for you.** It can open an application form and pre-fill your details,
   but it never clicks Submit.
-- **Tracks everything in one spreadsheet.** `applications.xlsx` holds statuses and notes; new scans merge in
-  without overwriting what you wrote.
-- **Remembers your choices.** Saving, hiding ("Not for me") and applying are recorded with each job.
+- **Tracks your applications.** Strong and good matches from each scan go to the tracker; statuses and notes
+  live in `applications.xlsx`, and new scans merge in without overwriting what you wrote.
 - **Keeps your data on your machine.** Everything runs locally. The engine only answers your own frontend.
 
 ## Screenshots
 
-![Fletch home: real scored jobs arranged around your resume in 3D](docs/screenshots/01_home.png)
+![Fletch home: every scanned job is a tower, the taller the better the fit, with today's tallest listed](docs/screenshots/01_home.png)
 
-| Job feed | Filters with fit distribution |
+| Job feed | Filters |
 |---|---|
-| ![Job feed with fit-scored cards](docs/screenshots/02_job_feed.png) | ![Search, fit slider with histogram, remote toggle and active filter chips](docs/screenshots/03_filters.png) |
-| **Job preview: why it matched and both scores** | **Dark theme (one of six)** |
-| ![Preview drawer with rule score, model score and description](docs/screenshots/04_job_preview.png) | ![Job feed in the Aurora dark theme](docs/screenshots/05_dark_theme.png) |
+| ![Job feed: 13,650 jobs sorted by fit score](docs/screenshots/02_job_feed.png) | ![Filters for date posted, work mode, job type, level, topic, company and hidden words, shown as removable chips](docs/screenshots/03_filters.png) |
+| **A job with its score broken down** | **Resume check** |
+| ![Job details: fit score 100 split into skills, experience, role, location and education](docs/screenshots/04_job_preview.png) | ![Resume check: upload a PDF or try a sample profile](docs/screenshots/05_resume_check.png) |
 
 <p align="center">
   <img src="docs/screenshots/06_mobile_home.png" width="260" alt="Home page on a phone" />
@@ -64,10 +69,11 @@ cd fletch
 
 # 1. Your settings and facts (all git-ignored)
 cp .env.example .env                                         # add an LLM key (Groq, Gemini, OpenAI or Anthropic)
-cp engine/config/profile.example.yaml engine/config/profile.yaml       # target titles, locations
 cp engine/config/portfolio.example.yaml engine/config/portfolio.yaml   # your project bank
 cp data/resume/resume.example.md data/resume/resume.md                 # your master resume
 mkdir -p engine/data/resume && cp data/resume/resume.md engine/data/resume/resume.md
+# Optional: preferred locations for the location part of the score
+cp engine/config/profile.example.yaml engine/config/profile.yaml
 
 # 2. Install
 python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
@@ -77,31 +83,71 @@ npm --prefix frontend install
 ```
 
 > [!IMPORTANT]
-> **Replace the example resume with your own.** Scoring and tailoring read `data/resume/resume.md`
-> (prediction API) and `engine/data/resume/resume.md` (Salvo engine); keep the two identical.
+> **Replace the example resume with your own.** Scoring and tailoring read `engine/data/resume/resume.md`.
 
 Then start the three parts. On Windows, `run.bat` does all of this, and `stop.bat` stops it.
 
 ```bash
-uvicorn backend.main:app --port 8000      # prediction API   → http://127.0.0.1:8000/docs
+uvicorn backend.main:app --port 8000      # backend API      → http://127.0.0.1:8000/docs
 npm --prefix engine start                 # Salvo engine     → http://127.0.0.1:4173
 npm --prefix frontend run dev             # Fletch           → http://localhost:3000
 ```
 
-Open the app, press **Scan boards**, and your feed fills with scored jobs.
+Open the app and press **Scan job boards**. A full scan takes about five minutes, then the feed fills with scored jobs.
 
 **Docker:** `docker compose up --build` starts the API, frontend, MongoDB, Redis and Kafka.
 Personal files in `data/` are excluded from the image.
+
+## Job sources
+
+Every source is a file in `engine/providers/` and every board is an entry in
+[`engine/config/boards.yaml`](engine/config/boards.yaml): 11 job boards and 149 company career sites today.
+
+| Kind | Sources | Key needed |
+|---|---|---|
+| Company job systems | Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Workable, Workday | No |
+| Remote boards | We Work Remotely, Himalayas, Jobicy, RemoteOK, Remotive | No |
+| Regional | Arbeitnow (Europe), Unstop (India internships) | No |
+| Community lists | Hacker News "Who's hiring", SimplifyJobs internships and new grad | No |
+| Worldwide search | Adzuna (~20 countries), Jooble (60+ countries) | Free key in `engine/.env` |
+
+To add a company, put its careers page link in `boards.yaml`; Fletch works out which job system it uses.
+`npm --prefix engine run verify` checks every entry and lists the dead ones.
+Many Workday sites put a bot check in front of scripted requests; Fletch skips those instead of getting
+around the check. [docs/job-portals.md](docs/job-portals.md) lists the sources considered, and
+[docs/ADDING_A_PROVIDER.md](docs/ADDING_A_PROVIDER.md) shows how to add one.
+
+## Filters
+
+A scan keeps everything, so the job feed is where you narrow it down:
+
+| Filter | What it matches |
+|---|---|
+| Search | Title, company, location and job text |
+| Location | Whole words in the location (India never matches Indianapolis), with quick picks; "United States" and "United Kingdom" also match US and UK |
+| Minimum fit | Fit score, with a histogram of how many jobs sit at each score |
+| Date posted | Past 24 hours, 3 days, week or 2 weeks |
+| Work mode | Remote, hybrid or on-site |
+| Job type | Full-time, internship, contract or part-time |
+| Level | Early career or senior |
+| Topic | Python and AI, frontend, backend, data, cloud and DevOps |
+| Company | Part of the company name |
+| Hide titles with | Comma-separated words, such as `sales, manager` |
+| Job board | Which source a job came from, with counts |
+
+Saved jobs have their own view, and jobs you dismiss stay hidden. Work mode and job type are read from the
+title and location, since few boards send them as fields.
 
 ## How it works
 
 ```mermaid
 flowchart LR
     you([You]) --> web["<b>Fletch web app</b><br/>Next.js 16 · React 19<br/>:3000"]
-    web -- "scan · tailor · track" --> salvo
+    web -- "scan · filter · tailor · track" --> salvo
     web -- "resume check · accounts" --> api
     subgraph salvo ["Salvo engine · Node · :4173"]
-        boards["8 providers<br/>147 company boards"] --> rules["Basic score<br/>(backend offline)"]
+        boards["18 providers<br/>160 boards"] --> feed[("pipeline.json<br/>every fresh job")]
+        feed --> search["Job search<br/>filters · sort · pages"]
         review["AI review<br/>(on demand, cached)"]
         tailor["Tailoring"] --> guard["Truth guard<br/>(before render)"]
         xlsx[("applications.xlsx")]
@@ -110,21 +156,19 @@ flowchart LR
         score["POST /match/score-jobs<br/>rule-based fit score"]
     end
     boards -- "job text" --> score
-    score -- "fit score + parts" --> boards
+    score -- "fit score + parts" --> feed
     api --- db[("MongoDB · Redis")]
 ```
 
 | Folder | What's in it |
 |---|---|
-| `frontend/` | The web app: job feed, filters, 3D home, resume studio, tracker |
-| `engine/` | Salvo: board providers, scoring, tailoring, truth guard, tracker |
+| `frontend/` | The web app: home, job feed and filters, resume studio, resume check, tracker |
+| `engine/` | Salvo: job sources, job search, scoring, tailoring, truth guard, tracker |
 | `backend/` | API: fit score, resume parsing, resume quality (ATS) check, auth |
 | `ml/` | Rule-based helpers: skill matching, education and seniority (no ML model) |
 | `scripts/` | Data ingestion and database seeding |
 | `tests/` | Python tests (`tests/unit`, `tests/integration`) and engine tests (`tests/salvo`) |
-| `docs/` | Architecture, decisions, how to add a job board, archived history |
-
-Adding a job board is the easiest first contribution. See [docs/ADDING_A_PROVIDER.md](docs/ADDING_A_PROVIDER.md).
+| `docs/` | Architecture, decisions, job sources, how to add a job board, archived history |
 
 ## How scoring works
 
@@ -142,7 +186,7 @@ each part is shown so the score can explain itself.
 
 Zero matching skills and zero title relevance caps a job at 15. Bands: strong 75+, good 60–74, fair 50–59,
 below 50. Years of experience come only from dates in your work sections: age, date of birth, school and
-degree years never count. When the backend is offline the engine shows its basic rule score and marks it
+degree years never count. When the backend is offline the engine shows a basic rule score and marks it
 as basic; those jobs are rescored when the backend is back, and all jobs are rescored when your resume changes.
 
 **AI review.** When you open a job you can ask for a second opinion: the AI (Claude or Gemini, whichever key
@@ -153,14 +197,16 @@ The resume check's ATS number is a separate **resume quality** score (formatting
 
 ## Roadmap
 
-- [x] Glass redesign of the home page and job feed, with fit filters
-- [x] Truth guard before rendering, covering the summary, skills and cover letter
 - [x] One explainable fit score in the job feed, plus an on-demand AI review
+- [x] Truth guard before rendering, covering the summary, skills and cover letter
+- [x] Tailored resumes in the IIT Bombay format
+- [x] 18 job sources across company job systems, remote boards and worldwide search
+- [x] Scan first, filter after: no preferences form, filters that run in the engine
 - [x] Security baseline: local-only engine, rate-limited auth, secret scanning, CodeQL
 - [ ] Tailoring v2: map each job requirement to evidence in your resume and review changes bullet by bullet
 - [ ] Run the AI locally (Ollama) so your resume never leaves your machine
 - [ ] Demo mode with sample data, no API keys needed
-- [ ] New design for the tracker, resume studio and resume check
+- [ ] New design for the tracker, resume check and job post reader
 
 Ideas and bug reports are welcome in [issues](https://github.com/ArpitThakur7/Job-Prediction/issues).
 
@@ -168,7 +214,7 @@ Ideas and bug reports are welcome in [issues](https://github.com/ArpitThakur7/Jo
 
 ```bash
 python -m pytest tests                # Python: API, fit score, security
-node --test tests/salvo/*.mjs         # engine: scoring, truth guard, request guard, API
+node --test tests/salvo/*.mjs         # engine: sources, job search, scoring, truth guard, API
 cd frontend && npx tsc --noEmit && cd ..   # frontend type check
 pre-commit install                    # ruff, mypy, gitleaks secret scanning on every commit
 ```

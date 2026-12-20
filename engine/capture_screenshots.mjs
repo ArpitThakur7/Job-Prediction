@@ -24,9 +24,11 @@ const shots = [
     wait: 4000,
     async act(page) {
       await page.getByLabel('Search jobs').fill('python');
-      await page.getByLabel('Minimum fit score').fill('50');
-      await page.getByRole('switch', { name: 'Remote only' }).check({ force: true });
-      await page.waitForTimeout(800);
+      await page.getByLabel('Minimum fit score').fill('60');
+      await page.getByRole('button', { name: 'Remote', exact: true }).click();
+      await page.getByRole('button', { name: 'Full-time' }).click();
+      await page.getByPlaceholder('e.g. sales, manager').fill('senior, manager');
+      await page.waitForTimeout(1200);
     },
   },
   {
@@ -34,12 +36,13 @@ const shots = [
     path: '/jobs',
     wait: 4000,
     async act(page) {
-      await page.locator('article').first().click();
-      await page.waitForTimeout(1200);
+      await page.getByRole('button', { name: 'Details' }).first().click();
+      await page.waitForTimeout(1500);
     },
   },
-  { name: '05_dark_theme.png', path: '/jobs', wait: 4000, theme: 'aurora' },
-  // Tracker, Resume studio and Resume check join the gallery once they get the new design.
+  { name: '05_resume_check.png', path: '/analyzer', wait: 4000 },
+  // Left out on purpose: Resume studio shows the contact details from your own resume, and the
+  // tracker is empty until a scan adds matches.
   { name: '06_mobile_home.png', path: '/', wait: 6000, device: phone },
   {
     name: '07_mobile_filters.png',
@@ -57,11 +60,6 @@ const browser = await chromium.launch({ headless: true, args: ['--use-angle=swif
 let failed = 0;
 for (const shot of shots) {
   const context = await browser.newContext({ ...(shot.device || desktop), colorScheme: 'light' });
-  await context.addInitScript((theme) => {
-    try {
-      localStorage.setItem('theme', theme);
-    } catch {}
-  }, shot.theme || 'luminary');
   const page = await context.newPage();
   try {
     await page.goto(BASE + shot.path, { waitUntil: 'domcontentloaded', timeout: 60000 });
