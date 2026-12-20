@@ -188,13 +188,24 @@ test('POST /api/jobs/search filters, pages and counts the feed', async () => {
   assert.equal(isEarlyCareer({ title: 'Software Engineering Internship' }), true);
   assert.equal(isEarlyCareer({ title: 'Data Intern' }), true);
   assert.equal(locationPattern('c++ (city)').test('c++ (city)'), true);
-  assert.deepEqual((await search({ remoteOnly: true })).jobs.map((j) => j.url), ['b']);
+  assert.deepEqual((await search({ workMode: 'remote' })).jobs.map((j) => j.url), ['b']);
+  assert.deepEqual((await search({ workMode: 'onsite' })).jobs.map((j) => j.url), ['a', 'c']);
+  assert.deepEqual((await search({ jobType: 'fulltime' })).jobs.map((j) => j.url), ['a', 'b', 'c']);
+  assert.deepEqual((await search({ company: 'b' })).jobs.map((j) => j.url), ['b']);
+  assert.deepEqual((await search({ exclude: 'sales, senior' })).jobs.map((j) => j.url), ['b']);
+  const { jobType, isHybrid } = await import('../../engine/lib/job-search.mjs');
+  assert.equal(jobType({ title: 'Data Science Internship' }), 'internship');
+  assert.equal(jobType({ title: 'Part-time Tutor' }), 'parttime');
+  assert.equal(jobType({ title: 'React Developer (Contract)' }), 'contract');
+  assert.equal(jobType({ title: 'Contracts Manager' }), 'fulltime');
+  assert.equal(isHybrid({ title: 'Engineer', location: 'Pune · Hybrid' }), true);
   assert.deepEqual((await search({ level: 'early' })).jobs.map((j) => j.url), ['b']);
   assert.deepEqual((await search({ level: 'senior' })).jobs.map((j) => j.url), ['a']);
   assert.deepEqual((await search({ topic: 'data' })).jobs.map((j) => j.url), ['b']);
   assert.deepEqual((await search({ minFit: 60 })).jobs.map((j) => j.url), ['a', 'b']);
   assert.deepEqual((await search({ sources: ['arbeitnow'] })).jobs.map((j) => j.url), ['c']);
   assert.deepEqual((await search({ query: 'sales' })).jobs.map((j) => j.url), ['c']);
+  assert.equal((await search({ postedWithin: 7 })).total, 0);
   assert.deepEqual((await search({ sort: 'newest' })).jobs.map((j) => j.url), ['a', 'b', 'c']);
   assert.deepEqual((await search({ sort: 'company', limit: 1, page: 2 })).jobs.map((j) => j.url), ['b']);
 

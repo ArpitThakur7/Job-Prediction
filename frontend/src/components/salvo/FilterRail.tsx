@@ -7,6 +7,14 @@ import { bandColor, bandFor } from "@/lib/jobScore";
 
 export type Level = "any" | "early" | "senior";
 export type Market = "all" | "saved";
+export type WorkMode = "any" | "remote" | "hybrid" | "onsite";
+export type JobType = "any" | "fulltime" | "internship" | "contract" | "parttime";
+
+// Option lists, also used for the active-filter chips above the job list.
+export const levels: [Level, string][] = [["any", "Any"], ["early", "Early career"], ["senior", "Senior"]];
+export const workModes: [WorkMode, string][] = [["any", "Any"], ["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]];
+export const jobTypes: [JobType, string][] = [["any", "Any"], ["fulltime", "Full-time"], ["internship", "Internship"], ["contract", "Contract"], ["parttime", "Part-time"]];
+export const postedWithins: [number, string][] = [[0, "Any time"], [1, "Past 24 hours"], [3, "Past 3 days"], [7, "Past week"], [14, "Past 2 weeks"]];
 
 export interface Filters {
   query: string;
@@ -14,7 +22,11 @@ export interface Filters {
   minFit: number;
   sources: string[];
   level: Level;
-  remoteOnly: boolean;
+  workMode: WorkMode;
+  jobType: JobType;
+  postedWithin: number;
+  company: string;
+  exclude: string;
   topic: string;
   showHidden: boolean;
 }
@@ -25,7 +37,11 @@ export const defaultFilters: Filters = {
   minFit: 0,
   sources: [],
   level: "any",
-  remoteOnly: false,
+  workMode: "any",
+  jobType: "any",
+  postedWithin: 0,
+  company: "",
+  exclude: "",
   topic: "",
   showHidden: false,
 };
@@ -165,40 +181,10 @@ export default function FilterRail({ facets, filters, onChange, onReset, market,
         </p>
       </fieldset>
 
-      {/* Level */}
-      <fieldset>
-        <legend className="font-semibold mb-2">Level</legend>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["any", "Any"],
-              ["early", "Early career"],
-              ["senior", "Senior"],
-            ] as [Level, string][]
-          ).map(([id, label]) => (
-            <Chip key={id} active={filters.level === id} onClick={() => onChange({ level: id })}>
-              {label}
-            </Chip>
-          ))}
-        </div>
-      </fieldset>
-
-      {/* Remote */}
-      <label className="flex items-center justify-between cursor-pointer">
-        <span className="font-semibold">Remote only</span>
-        <span className="relative inline-flex">
-          <input
-            type="checkbox"
-            className="peer sr-only"
-            role="switch"
-            aria-label="Remote only"
-            checked={filters.remoteOnly}
-            onChange={(e) => onChange({ remoteOnly: e.target.checked })}
-          />
-          <span className="w-11 h-6 rounded-full bg-black/15 dark:bg-white/15 peer-checked:bg-[var(--band-strong-text)] transition-colors peer-focus-visible:ring-2 ring-offset-2" />
-          <span className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
-        </span>
-      </label>
+      <ChipGroup legend="Date posted" options={postedWithins} value={filters.postedWithin} onPick={(postedWithin) => onChange({ postedWithin })} />
+      <ChipGroup legend="Work mode" options={workModes} value={filters.workMode} onPick={(workMode) => onChange({ workMode })} />
+      <ChipGroup legend="Job type" options={jobTypes} value={filters.jobType} onPick={(jobType) => onChange({ jobType })} />
+      <ChipGroup legend="Level" options={levels} value={filters.level} onPick={(level) => onChange({ level })} />
 
       {/* Topics */}
       <fieldset>
@@ -211,6 +197,15 @@ export default function FilterRail({ facets, filters, onChange, onReset, market,
           ))}
         </div>
       </fieldset>
+
+      <TextFilter label="Company" placeholder="e.g. Stripe" value={filters.company} onChange={(company) => onChange({ company })} />
+      <TextFilter
+        label="Hide titles with"
+        placeholder="e.g. sales, manager"
+        hint="Separate words with commas."
+        value={filters.exclude}
+        onChange={(exclude) => onChange({ exclude })}
+      />
 
       {/* Sources */}
       {sources.length > 0 && (
@@ -267,5 +262,41 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     >
       {children}
     </button>
+  );
+}
+
+function ChipGroup<T extends string | number>({ legend, options, value, onPick }: { legend: string; options: [T, string][]; value: T; onPick: (v: T) => void }) {
+  return (
+    <fieldset>
+      <legend className="font-semibold mb-2">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([id, label]) => (
+          <Chip key={String(id)} active={value === id} onClick={() => onPick(id)}>
+            {label}
+          </Chip>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function TextFilter({ label, placeholder, hint, value, onChange }: { label: string; placeholder: string; hint?: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block">
+      <span className="font-semibold mb-2 block">{label}</span>
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full px-4 py-2.5 rounded-2xl bg-white/70 border outline-none focus:ring-2"
+        style={{ borderColor: "var(--rule)", ["--tw-ring-color" as string]: "var(--band-strong-text)" }}
+      />
+      {hint && (
+        <span className="text-xs mt-1.5 block" style={{ color: "var(--muted)" }}>
+          {hint}
+        </span>
+      )}
+    </label>
   );
 }

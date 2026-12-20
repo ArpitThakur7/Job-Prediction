@@ -35,7 +35,13 @@ export interface SalvoJob {
 export interface JobSearch {
   query?: string;
   location?: string;
-  remoteOnly?: boolean;
+  workMode?: "any" | "remote" | "hybrid" | "onsite";
+  jobType?: "any" | "fulltime" | "internship" | "contract" | "parttime";
+  /** Days; 0 means any time. */
+  postedWithin?: number;
+  company?: string;
+  /** Comma-separated words; titles containing any are hidden. */
+  exclude?: string;
   level?: "any" | "early" | "senior";
   topic?: string;
   sources?: string[];

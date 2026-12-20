@@ -10,7 +10,7 @@ import ScanModal from "@/components/salvo/ScanModal";
 import TailorModal from "@/components/salvo/TailorModal";
 import ApplyModal from "@/components/salvo/ApplyModal";
 import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
-import FilterRail, { defaultFilters, Filters, Market, topics } from "@/components/salvo/FilterRail";
+import FilterRail, { defaultFilters, Filters, jobTypes, levels, Market, postedWithins, topics, workModes } from "@/components/salvo/FilterRail";
 import { useToast } from "@/context/ToastContext";
 import { playPixelFx } from "@/components/fx/pixelFx";
 
@@ -206,8 +206,13 @@ export default function JobsPage() {
   if (filters.query) chips.push({ label: `“${filters.query}”`, clear: () => updateFilters({ query: "" }) });
   if (filters.location) chips.push({ label: `In ${filters.location}`, clear: () => updateFilters({ location: "" }) });
   if (filters.minFit) chips.push({ label: `Score ${filters.minFit} or more`, clear: () => updateFilters({ minFit: 0 }) });
-  if (filters.level !== "any") chips.push({ label: filters.level === "early" ? "Early career" : "Senior", clear: () => updateFilters({ level: "any" }) });
-  if (filters.remoteOnly) chips.push({ label: "Remote only", clear: () => updateFilters({ remoteOnly: false }) });
+  const label = <T,>(options: [T, string][], v: T) => options.find(([id]) => id === v)?.[1] ?? "";
+  if (filters.postedWithin) chips.push({ label: label(postedWithins, filters.postedWithin), clear: () => updateFilters({ postedWithin: 0 }) });
+  if (filters.workMode !== "any") chips.push({ label: label(workModes, filters.workMode), clear: () => updateFilters({ workMode: "any" }) });
+  if (filters.jobType !== "any") chips.push({ label: label(jobTypes, filters.jobType), clear: () => updateFilters({ jobType: "any" }) });
+  if (filters.level !== "any") chips.push({ label: label(levels, filters.level), clear: () => updateFilters({ level: "any" }) });
+  if (filters.company) chips.push({ label: `At ${filters.company}`, clear: () => updateFilters({ company: "" }) });
+  if (filters.exclude) chips.push({ label: `Hiding “${filters.exclude}”`, clear: () => updateFilters({ exclude: "" }) });
   if (filters.topic) chips.push({ label: topics.find((t) => t.id === filters.topic)!.label, clear: () => updateFilters({ topic: "" }) });
   filters.sources.forEach((s) => chips.push({ label: s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " "), clear: () => updateFilters({ sources: filters.sources.filter((x) => x !== s) }) }));
 

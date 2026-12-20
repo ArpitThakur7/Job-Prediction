@@ -31,12 +31,25 @@ export const jobScore = (j) =>
 export const jobSource = (j) => String(j.source || j.ats || 'web').toLowerCase();
 export const isRemote = (j) => /remote|anywhere|worldwide|wfh/i.test(j.location || '');
 export const isEarlyCareer = (j) => !!j.isInternship || /\b(interns?(hip)?|junior|entry|graduate|trainee|apprentice)\b/i.test(j.title || '');
+// Work mode and job type come from the title and location: few boards send them as fields.
+export const isHybrid = (j) => /\bhybrid\b/i.test(`${j.location || ''} ${j.title || ''}`);
+export function jobType(j) {
+  const title = j.title || '';
+  if (j.isInternship || /\binterns?(hip)?\b/i.test(title)) return 'internship';
+  if (/\bpart[- ]?time\b/i.test(title)) return 'parttime';
+  if (/\b(contract|contractor|freelance|fixed[- ]term|temporary|temp)\b/i.test(title)) return 'contract';
+  return 'fulltime';
+}
+const DAY_MS = 86_400_000;
+const words = (text) => String(text || '').split(',').map((w) => w.trim().toLowerCase()).filter(Boolean);
+
 export const isSenior = (j) => /\b(senior|sr\.?|lead|principal|staff|architect|head of)\b/i.test(j.title || '');
 
 /**
  * @param {object[]} all every scanned job
- * @param {object} o filters: query, location, remoteOnly, level ('any'|'early'|'senior'), topic,
- *   sources[], minFit, sort ('fit'|'newest'|'company'), page, limit,
+ * @param {object} o filters: query, location, workMode ('any'|'remote'|'hybrid'|'onsite'),
+ *   level ('any'|'early'|'senior'), jobType ('any'|'fulltime'|'internship'|'contract'|'parttime'),
+ *   postedWithin (days, 0 = any), company, exclude (comma-separated title words), topic, sources[], minFit, sort ('fit'|'newest'|'company'), page, limit,
  *   only[] (restrict to these urls: the saved list), hidden[] (dismissed urls), showHidden
  * @returns {{ jobs: object[], total: number, facets: { sources: [string, number][], histogram: number[], hiddenCount: number } }}
  */
@@ -61,13 +74,23 @@ export function searchJobs(all, o = {}) {
   const sources = Array.isArray(o.sources) ? o.sources : [];
   const topic = TOPICS[o.topic];
   const minFit = Number(o.minFit) || 0;
+  const company = String(o.company || '').trim().toLowerCase();
+  const exclude = words(o.exclude);
+  const since = Number(o.postedWithin) > 0 ? Date.now() - Number(o.postedWithin) * DAY_MS : 0;
 
   const matched = market.filter((j) => {
     if (jobScore(j) < minFit) return false;
     if (sources.length && !sources.includes(jobSource(j))) return false;
     if (o.level === 'early' && !isEarlyCareer(j)) return false;
     if (o.level === 'senior' && !isSenior(j)) return false;
-    if (o.remoteOnly && !isRemote(j)) return false;
+    if (o.workMode === 'remote' && !isRemote(j)) return false;
+    if (o.workMode === 'hybrid' && !isHybrid(j)) return false;
+    if (o.workMode === 'onsite' && (isRemote(j) || isHybrid(j))) return false;
+    if (o.jobType && o.jobType !== 'any' && jobType(j) !== o.jobType) return false;
+    // A job with no posting date can't be shown as recent.
+    if (since && !(j.postedAt >= since)) return false;
+    if (company && !String(j.company || '').toLowerCase().includes(company)) return false;
+    if (exclude.length && exclude.some((w) => String(j.title || '').toLowerCase().includes(w))) return false;
     if (location && !location.test(j.location || '')) return false;
     if (topic || query) {
       const text = `${j.title} ${j.company} ${j.location} ${j.description || ''} ${(j.reasons || []).join(' ')}`;
