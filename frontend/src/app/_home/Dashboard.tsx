@@ -5,9 +5,9 @@ import Link from "next/link";
 import JobCity from "@/components/city/JobCity";
 import TallestList from "@/components/city/TallestList";
 import { jobDetailHref, type CityJob } from "@/components/city/cityLayout";
-import ScanModal from "@/components/salvo/ScanModal";
+import ScanModal from "@/components/fletch/ScanModal";
 import { useApp } from "@/context/AppContext";
-import { salvoClient, type ApplicationRecord, type SalvoJob } from "@/lib/salvoClient";
+import { fletchClient, type ApplicationRecord, type FletchJob } from "@/lib/fletchClient";
 import { bandBadgeStyle, bandFor, jobScore } from "@/lib/jobScore";
 
 const STAGES: { key: ApplicationRecord["status"]; label: string }[] = [
@@ -21,7 +21,7 @@ type Rescore = { running: boolean; done: number; total: number };
 
 export default function Dashboard() {
   const { user } = useApp();
-  const [jobs, setJobs] = useState<SalvoJob[] | null>(null);
+  const [jobs, setJobs] = useState<FletchJob[] | null>(null);
   const [apps, setApps] = useState<ApplicationRecord[]>([]);
   const [offline, setOffline] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
@@ -31,11 +31,11 @@ export default function Dashboard() {
 
   useEffect(() => {
     let live = true;
-    salvoClient
+    fletchClient
       .getJobs({ mode: "global", limit: 200 })
       .then((d) => {
         if (!live) return;
-        setJobs(((d.jobs || []) as SalvoJob[]).filter((j) => !j.blocked));
+        setJobs(((d.jobs || []) as FletchJob[]).filter((j) => !j.blocked));
         // The Next.js fallback serves the last saved scan when the engine is down.
         setOffline(d.engineOnline === false);
       })
@@ -44,7 +44,7 @@ export default function Dashboard() {
         setJobs([]);
         setOffline(true);
       });
-    salvoClient
+    fletchClient
       .getApplications()
       .then((d) => live && setApps(Object.values(d.sheets || {}).flat()))
       .catch(() => {});
@@ -58,7 +58,7 @@ export default function Dashboard() {
     let live = true;
     let wasRunning = false;
     const tick = () =>
-      salvoClient
+      fletchClient
         .getRescoreStatus()
         .then((s) => {
           if (!live) return;

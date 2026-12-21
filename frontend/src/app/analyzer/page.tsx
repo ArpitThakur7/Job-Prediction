@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/context/AppContext";
 import ScoreBreakdown from "@/components/score/ScoreBreakdown";
-import { salvoClient } from "@/lib/salvoClient";
+import { fletchClient } from "@/lib/fletchClient";
 import { bandBadgeStyle, bandFor } from "@/lib/jobScore";
 
 interface MatchResult {
@@ -41,7 +41,7 @@ export default function ResumeAnalyzer() {
   const [saveState, setSaveState] = useState<"" | "saving" | "saved" | "error">("");
 
   useEffect(() => {
-    salvoClient
+    fletchClient
       .getResume()
       .then((r) => setMaster(r?.content?.trim() ? "set" : "empty"))
       .catch(() => setMaster("unknown"));
@@ -55,7 +55,7 @@ export default function ResumeAnalyzer() {
       });
       if (!res.ok) throw new Error(String(res.status));
       const { markdown } = await res.json();
-      await salvoClient.updateResume(markdown);
+      await fletchClient.updateResume(markdown);
       setMaster("set");
       setSaveState("saved");
     } catch {

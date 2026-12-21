@@ -6,11 +6,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ENGINE = fileURLToPath(new URL('../../engine/', import.meta.url));
-const TMP = mkdtempSync(join(tmpdir(), 'salvo-review-'));
+const TMP = mkdtempSync(join(tmpdir(), 'fletch-review-'));
 mkdirSync(join(TMP, 'data/resume'), { recursive: true });
 mkdirSync(join(TMP, 'config'), { recursive: true });
 cpSync(join(ENGINE, 'modes'), join(TMP, 'modes'), { recursive: true });
-process.env.SALVO_ROOT = TMP;
+process.env.FLETCH_ROOT = TMP;
 
 const { reviewJob, getCachedReview, saveReview, resumeHash } = await import('../../engine/lib/review.mjs');
 const { server } = await import('../../engine/server.mjs');

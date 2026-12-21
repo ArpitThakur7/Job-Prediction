@@ -2,20 +2,20 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { salvoClient, EngineHealth } from "@/lib/salvoClient";
+import { fletchClient, EngineHealth } from "@/lib/fletchClient";
 
-interface SalvoConnectionGuardProps {
+interface FletchConnectionGuardProps {
   children: React.ReactNode;
   /** If true, shows children even when engine is offline (with a warning banner). Default: true */
   degradedMode?: boolean;
 }
 
 /**
- * Wraps Salvo-dependent pages with an engine health check.
+ * Wraps Fletch-dependent pages with an engine health check.
  * Shows a premium diagnostic banner if the engine is unreachable,
  * and periodically polls to detect reconnection.
  */
-export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
+export const FletchConnectionGuard: React.FC<FletchConnectionGuardProps> = ({
   children,
   degradedMode = true,
 }) => {
@@ -25,7 +25,7 @@ export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
   const [copied, setCopied] = useState(false);
 
   const checkHealth = useCallback(async () => {
-    const h = await salvoClient.getHealth();
+    const h = await fletchClient.getHealth();
     setHealth(h);
     setChecking(false);
   }, []);
@@ -57,7 +57,7 @@ export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
     return (
       <div className="flex flex-col items-center justify-center py-24 space-y-3">
         <div className="w-9 h-9 border-[3px] rounded-full animate-spin" style={{ borderColor: "rgba(76, 125, 255, 0.12)", borderTopColor: "var(--band-strong-text)" }} />
-        <span className="text-sm" style={{ color: "var(--muted)" }}>Connecting to the Salvo engine…</span>
+        <span className="text-sm" style={{ color: "var(--muted)" }}>Connecting to the Fletch engine…</span>
       </div>
     );
   }
@@ -81,7 +81,7 @@ export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
           <p className="flex-1 min-w-[16rem]">
             <strong className="font-semibold">Showing your last saved scan.</strong>{" "}
             <span style={{ color: "var(--muted)" }}>
-              Start the Salvo engine to scan for new jobs: <code className="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[13px]">cd engine && node server.mjs</code>, or run <code className="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[13px]">run.bat</code> to start everything.
+              Start the Fletch engine to scan for new jobs: <code className="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[13px]">cd engine && node server.mjs</code>, or run <code className="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[13px]">run.bat</code> to start everything.
             </span>
           </p>
           <div className="flex items-center gap-1">
@@ -122,7 +122,7 @@ export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
             <span className="text-3xl block mb-3">🔌</span>
             <h3 className="text-lg font-bold text-slate-200 mb-2">Engine Required</h3>
             <p className="text-xs text-slate-400 font-mono max-w-md mx-auto">
-              This page requires a running Salvo engine. Start the engine and this page will automatically reconnect.
+              This page requires a running Fletch engine. Start the engine and this page will automatically reconnect.
             </p>
           </div>
         </div>
@@ -140,4 +140,4 @@ export const SalvoConnectionGuard: React.FC<SalvoConnectionGuardProps> = ({
   return <>{children}</>;
 };
 
-export default SalvoConnectionGuard;
+export default FletchConnectionGuard;

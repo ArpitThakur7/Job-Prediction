@@ -62,7 +62,7 @@ Thumbs.db
 *.key
 secrets/
 
-# Salvo Local-First Privacy (personal tracking & credentials stay local)
+# Fletch Local-First Privacy (personal tracking & credentials stay local)
 *.pdf
 data/applications.xlsx
 data/pipeline*.json
@@ -84,3 +84,4 @@ mcp_config.json
 docs/IMPROVEMENT_PLAN.md
 
 .superpowers/
+engine/config/autopilot.yaml

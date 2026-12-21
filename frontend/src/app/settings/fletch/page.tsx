@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { salvoClient } from "@/lib/salvoClient";
-import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
+import { fletchClient } from "@/lib/fletchClient";
+import FletchConnectionGuard from "@/components/fletch/FletchConnectionGuard";
 import { useToast } from "@/context/ToastContext";
 
 type Health = { status?: string; providersCount?: number; excelStoreConnected?: boolean } | null;
@@ -34,7 +34,7 @@ function buildProfile(f: { name: string; email: string; titles: string; skills: 
 const panel = "rounded-[20px] border bg-white p-6";
 const input = "min-h-[44px] w-full rounded-xl border bg-white px-4 text-[15px]";
 
-export default function SalvoSettingsPage() {
+export default function FletchSettingsPage() {
   const { addToast } = useToast();
   const [profileText, setProfileText] = useState("");
   const [missing, setMissing] = useState(false);
@@ -47,10 +47,10 @@ export default function SalvoSettingsPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const hData = await salvoClient.getHealth().catch(() => null);
+    const hData = await fletchClient.getHealth().catch(() => null);
     setHealth(hData);
     try {
-      const pData = await salvoClient.getProfile();
+      const pData = await fletchClient.getProfile();
       const has = pData?.profile && Object.keys(pData.profile).length > 0;
       setMissing(!has);
       setProfileText(has ? JSON.stringify(pData.profile, null, 2) : "");
@@ -58,7 +58,7 @@ export default function SalvoSettingsPage() {
       // The engine answers 500 when config/profile.yaml doesn't exist yet.
       setMissing(hData?.status === "online");
     }
-    if (hData?.status === "online") salvoClient.getProviderHealth().then(setProviderHealth).catch(() => {});
+    if (hData?.status === "online") fletchClient.getProviderHealth().then(setProviderHealth).catch(() => {});
     setLoading(false);
   }, []);
 
@@ -72,7 +72,7 @@ export default function SalvoSettingsPage() {
       setSaving(true);
       setError(null);
       try {
-        await salvoClient.updateProfile(profile);
+        await fletchClient.updateProfile(profile);
         addToast({ type: "success", title: "Preferences saved", message: "The next scan uses them." });
         await loadData();
       } catch (err) {
@@ -114,7 +114,7 @@ export default function SalvoSettingsPage() {
   const online = health?.status === "online";
 
   return (
-    <SalvoConnectionGuard>
+    <FletchConnectionGuard>
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -240,6 +240,6 @@ export default function SalvoSettingsPage() {
           )}
         </section>
       </div>
-    </SalvoConnectionGuard>
+    </FletchConnectionGuard>
   );
 }

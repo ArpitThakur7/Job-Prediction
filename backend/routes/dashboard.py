@@ -21,7 +21,7 @@ async def get_dashboard_stats() -> Dict[str, Any]:
         import os, json
         from backend.config import engine_data_dir
 
-        # 1. Read live Salvo pipeline positions (live scraped from websites)
+        # 1. Read live Fletch pipeline positions (live scraped from websites)
         live_jobs_count = 0
         for p_name in ["pipeline.json", "pipeline-india.json"]:
             p_file = engine_data_dir() / p_name
@@ -86,7 +86,7 @@ async def get_dashboard_stats() -> Dict[str, Any]:
                 "high_affinity_matches": high_matches,
                 "top_compatibility_score": f"{top_score:.1f}%",
                 "chat_turns_count": chat_turns,
-                "active_namespace": "live salvo pipeline & active resumes",
+                "active_namespace": "live fletch pipeline & active resumes",
                 "live_scraped": live_jobs_count > 0,
             },
             "message": "Dashboard telemetry stats retrieved successfully",

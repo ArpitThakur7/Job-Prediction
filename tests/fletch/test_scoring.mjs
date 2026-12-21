@@ -6,11 +6,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Isolated engine root so rescoring never touches the real engine/data.
-const TMP = mkdtempSync(join(tmpdir(), 'salvo-scoring-'));
+const TMP = mkdtempSync(join(tmpdir(), 'fletch-scoring-'));
 mkdirSync(join(TMP, 'data/resume'), { recursive: true });
 mkdirSync(join(TMP, 'config'), { recursive: true });
 writeFileSync(join(TMP, 'config/scoring.yaml'), 'thresholds:\n  apply_min: 60\n  high_confidence: 75\n');
-process.env.SALVO_ROOT = TMP;
+process.env.FLETCH_ROOT = TMP;
 
 const { scoreDeterministic, scoreJobs, rescoreSavedJobs, getRescoreStatus, cancelRescore, rescoreBasicJobsIfBackendBack, writeJsonAtomic } = await import('../../engine/lib/scoring.mjs');
 const { XlsxStore } = await import('../../engine/lib/store/xlsx-store.mjs');

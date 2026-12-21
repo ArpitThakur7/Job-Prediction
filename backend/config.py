@@ -58,7 +58,7 @@ class Settings(BaseSettings):
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
-    # The Salvo engine folder: its data/ holds the jobs (pipeline*.json) and the master resume.
+    # The Fletch engine folder: its data/ holds the jobs (pipeline*.json) and the master resume.
     engine_dir: Path = Path(__file__).resolve().parents[1] / "engine"
 
 

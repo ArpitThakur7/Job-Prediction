@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ENGINE = fileURLToPath(new URL('../../engine/', import.meta.url));
-const TMP = mkdtempSync(join(tmpdir(), 'salvo-tailor-'));
+const TMP = mkdtempSync(join(tmpdir(), 'fletch-tailor-'));
 mkdirSync(join(TMP, 'data/resume'), { recursive: true });
 mkdirSync(join(TMP, 'config'), { recursive: true });
 cpSync(join(ENGINE, 'modes'), join(TMP, 'modes'), { recursive: true });
 copyFileSync(join(ENGINE, 'config/profile.example.yaml'), join(TMP, 'config/profile.yaml'));
 // No config/portfolio.yaml on purpose: tailoring must work without it.
-process.env.SALVO_ROOT = TMP;
+process.env.FLETCH_ROOT = TMP;
 
 const { tailorForJob } = await import('../../engine/tailor.mjs');
 const { getCachedReview, resumeHash } = await import('../../engine/lib/review.mjs');

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 
-const SALVO_API_URL = process.env.SALVO_API_URL || process.env.NEXT_PUBLIC_SALVO_API || "http://127.0.0.1:4173";
+const FLETCH_API_URL = process.env.FLETCH_API_URL || process.env.NEXT_PUBLIC_FLETCH_API || "http://127.0.0.1:4173";
 
 function getPipelineData(mode: string) {
   const root = path.resolve(process.cwd(), "..");
@@ -43,14 +43,14 @@ export async function GET(req: NextRequest) {
   const limit = Math.max(1, Math.min(100, Number(searchParams.get("limit") || 18)));
   const singleUrl = searchParams.get("url") || searchParams.get("id");
 
-  // 1. First attempt proxying to active Salvo Engine on port 4173
+  // 1. First attempt proxying to active Fletch Engine on port 4173
   try {
-    const salvoRes = await fetch(`${SALVO_API_URL}/api/jobs?${searchParams.toString()}`, {
+    const fletchRes = await fetch(`${FLETCH_API_URL}/api/jobs?${searchParams.toString()}`, {
       signal: AbortSignal.timeout(1500),
       headers: { Accept: "application/json" },
     });
-    if (salvoRes.ok) {
-      const data = await salvoRes.json();
+    if (fletchRes.ok) {
+      const data = await fletchRes.json();
       return NextResponse.json({ ...data, source: "live_engine" });
     }
   } catch {

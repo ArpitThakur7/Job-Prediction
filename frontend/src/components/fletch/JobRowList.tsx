@@ -2,15 +2,15 @@
 
 import React from "react";
 import { Star } from "lucide-react";
-import { SalvoJob } from "@/lib/salvoClient";
+import { FletchJob } from "@/lib/fletchClient";
 import { bandBadgeStyle, bandFor, jobScore } from "@/lib/jobScore";
 
 interface JobRowListProps {
-  jobs: SalvoJob[];
-  onSelectJob: (job: SalvoJob) => void;
-  onTailorClick: (job: SalvoJob) => void;
-  onApplyClick?: (job: SalvoJob) => void;
-  onToggleSave: (job: SalvoJob) => void;
+  jobs: FletchJob[];
+  onSelectJob: (job: FletchJob) => void;
+  onTailorClick: (job: FletchJob) => void;
+  onApplyClick?: (job: FletchJob) => void;
+  onToggleSave: (job: FletchJob) => void;
   savedUrls: Set<string>;
 }
 

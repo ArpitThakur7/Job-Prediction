@@ -5,7 +5,7 @@
 ## How I tested it
 
 - [ ] `pytest tests`
-- [ ] `node --test tests/salvo/*.mjs`
+- [ ] `node --test tests/fletch/*.mjs`
 - [ ] `cd frontend && npx tsc --noEmit`
 - [ ] Tried it in the running app (screenshot below if the UI changed)
 

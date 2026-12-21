@@ -63,7 +63,7 @@ const pageTitles: Record<string, string> = {
   "/parser": "Job post reader",
   "/account": "Account",
   "/settings": "Settings",
-  "/settings/salvo": "Job preferences",
+  "/settings/fletch": "Job preferences",
 };
 
 function isActive(pathname: string, href: string) {

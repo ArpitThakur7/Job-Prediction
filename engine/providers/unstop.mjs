@@ -70,7 +70,7 @@ async function fetchOnePage(subtype, term) {
   const url = `${BASE_URL}?opportunity=${subtype}&per_page=50&oppstatus=open&searchTerm=${encodeURIComponent(term)}`;
   const json = await fetchJsonWithRetry(
     url,
-    { userAgent: 'Mozilla/5.0 (compatible; salvo-oss job-search tool; +https://github.com/adityamittal-dot/salvo-oss)' },
+    { userAgent: 'Mozilla/5.0 (compatible; fletch job-search tool; +https://github.com/ArpitThakur7/Job-Prediction)' },
     { retries: 2 },
   );
   return Array.isArray(json?.data?.data) ? json.data.data : [];

@@ -228,7 +228,7 @@ SKILL_PATTERNS: Dict[str, List[Tuple[str, bool]]] = {
 }
 
 #: Free-form alias -> canonical (used to normalise skill strings that arrive as
-#: lists, e.g. from Salvo "reasons", Mongo docs or user input).
+#: lists, e.g. from Fletch "reasons", Mongo docs or user input).
 SKILL_ALIASES: Dict[str, str] = {
     "js": "JavaScript", "javascript": "JavaScript", "ecmascript": "JavaScript", "es6": "JavaScript",
     "k8s": "Kubernetes", "kube": "Kubernetes",

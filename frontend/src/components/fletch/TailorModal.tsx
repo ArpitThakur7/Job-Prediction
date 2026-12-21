@@ -4,12 +4,12 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { salvoClient, SalvoApiError, SalvoJob, TailorResult } from "@/lib/salvoClient";
+import { fletchClient, FletchApiError, FletchJob, TailorResult } from "@/lib/fletchClient";
 import { jobScore } from "@/lib/jobScore";
 import AiReview from "@/components/score/AiReview";
 
 interface TailorModalProps {
-  job: SalvoJob | null;
+  job: FletchJob | null;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -36,19 +36,19 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
 
     try {
       if (mode === "manual") {
-        const res = await salvoClient.tailorJob(job.url, { mode: "manual" });
+        const res = await fletchClient.tailorJob(job.url, { mode: "manual" });
         if (res.systemPrompt) {
           setManualPrompt({ systemPrompt: res.systemPrompt, jdText: res.jdText || "" });
         } else {
           setResult(res);
         }
       } else {
-        const res = await salvoClient.tailorJob(job.url, { mode: "api" });
+        const res = await fletchClient.tailorJob(job.url, { mode: "api" });
         if (!res.ok) throw new Error(res.error || "Tailoring failed");
         setResult(res);
       }
     } catch (err) {
-      if (err instanceof SalvoApiError && err.code === "RESUME_MISSING") setResumeMissing(true);
+      if (err instanceof FletchApiError && err.code === "RESUME_MISSING") setResumeMissing(true);
       else setError((err as Error).message || "Tailoring didn't finish. Try again.");
     } finally {
       setLoading(false);
@@ -66,7 +66,7 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
       } catch {
         throw new Error("That isn't valid JSON. Paste the whole object the chat returned, from the first { to the last }.");
       }
-      const res = await salvoClient.tailorJob(job.url, { mode: "manual", manualJson: parsed });
+      const res = await fletchClient.tailorJob(job.url, { mode: "manual", manualJson: parsed });
       if (!res.ok) throw new Error(res.error || "The pasted resume couldn't be turned into a PDF.");
       setResult(res);
       setManualPrompt(null);
@@ -81,7 +81,7 @@ export const TailorModal: React.FC<TailorModalProps> = ({ job, isOpen, onClose }
     setPrepLoading(true);
     setError(null);
     try {
-      const res = await salvoClient.prepJob(job.url);
+      const res = await fletchClient.prepJob(job.url);
       if (!res.ok) throw new Error(res.error || "The application form didn't open.");
       setPrepStatus(res);
     } catch (err) {

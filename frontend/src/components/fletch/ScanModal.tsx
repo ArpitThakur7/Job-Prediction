@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { salvoClient, SalvoApiError } from "@/lib/salvoClient";
+import { fletchClient, FletchApiError } from "@/lib/fletchClient";
 
 interface ScanModalProps {
   isOpen: boolean;
@@ -33,10 +33,10 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
     setFoundJobs(0);
 
     try {
-      const res = await salvoClient.startScan();
+      const res = await fletchClient.startScan();
       if (!res.scanId) throw new Error(res.error || "The scan didn't start.");
 
-      salvoClient.createScanStream(
+      fletchClient.createScanStream(
         res.scanId,
         (data) => {
           if (data.type === "start") {
@@ -63,7 +63,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({ isOpen, onClose, onScanCom
       );
     } catch (err) {
       setScanning(false);
-      if (err instanceof SalvoApiError && err.isOffline) setProblem("OFFLINE");
+      if (err instanceof FletchApiError && err.isOffline) setProblem("OFFLINE");
       else setLogs((prev) => [...prev, `The scan didn't start: ${err instanceof Error ? err.message : String(err)}`]);
     }
   };

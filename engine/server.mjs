@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile, writeFile, readdir, mkdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve, dirname, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,15 +13,14 @@ import { cancelRescore, getRescoreStatus, rescoreBasicJobsIfBackendBack, rescore
 import { buildSystemPrompt, finalizeTailoredJob, tailorForJob } from './tailor.mjs';
 import { getCachedReview, readMasterResume, resumeHash, reviewJob } from './lib/review.mjs';
 import { chromium } from 'playwright';
-import * as greenhouseFiller from './lib/ats/greenhouse.mjs';
-import * as ashbyFiller from './lib/ats/ashby.mjs';
-import * as leverFiller from './lib/ats/lever.mjs';
-import * as genericFiller from './lib/ats/generic.mjs';
+import { openAndFill } from './lib/ats/index.mjs';
+import { doneUrls, findTailoredMeta, getRun, loadAllJobs, loadSettings, markApplied, pickJobs, saveSettings, startRun } from './lib/autopilot.mjs';
+import { findContacts } from './lib/contacts.mjs';
 import yaml from 'js-yaml';
 import 'dotenv/config';
 import { allowedOrigins, checkRequest, corsHeaders, isInside, MAX_BODY_BYTES } from './lib/request-guard.mjs';
 
-const PORT = Number(process.env.SALVO_ENGINE_PORT || process.env.DASHBOARD_PORT || 4173);
+const PORT = Number(process.env.FLETCH_ENGINE_PORT || process.env.DASHBOARD_PORT || 4173);
 const STORE = new XlsxStore(join(ROOT, 'data/applications.xlsx'));
 const GENERATED_DIR = resolve(join(ROOT, 'data/generated'));
 
@@ -33,7 +32,7 @@ const ALLOWED_ORIGINS = allowedOrigins();
 
 // CORS is echoed only for the origin the request guard approved (stored on res).
 function sendCors(res) {
-  for (const [k, v] of Object.entries(corsHeaders(res.salvoOrigin))) res.setHeader(k, v);
+  for (const [k, v] of Object.entries(corsHeaders(res.fletchOrigin))) res.setHeader(k, v);
 }
 
 function sendJson(res, status, data) {
@@ -74,16 +73,6 @@ function readJsonBody(req) {
   });
 }
 
-function detectAtsHandler(url) {
-  try {
-    const host = new URL(url).hostname;
-    if (/(^|\.)greenhouse\.io$/.test(host)) return { name: 'greenhouse', handler: greenhouseFiller };
-    if (/(^|\.)ashbyhq\.com$/.test(host)) return { name: 'ashby', handler: ashbyFiller };
-    if (/(^|\.)lever\.co$/.test(host)) return { name: 'lever', handler: leverFiller };
-  } catch {}
-  return { name: 'generic', handler: genericFiller };
-}
-
 // ---------------------------------------------------------------------------
 // Route Handlers
 // ---------------------------------------------------------------------------
@@ -100,11 +89,11 @@ async function handleHealth(res) {
 
   const providers = await loadProviders();
   // Not during a scan: it scores and saves every job itself, and both would queue on the backend.
-  if (!activeScanId) rescoreBasicJobsIfBackendBack().catch((err) => console.error('[Salvo Engine] basic-score check failed:', err.message));
+  if (!activeScanId) rescoreBasicJobsIfBackendBack().catch((err) => console.error('[Fletch Engine] basic-score check failed:', err.message));
 
   sendJson(res, 200, {
     status: 'online',
-    engine: 'salvo-core',
+    engine: 'fletch-core',
     version: '0.1.0',
     port: PORT,
     providersCount: providers.size,
@@ -217,7 +206,7 @@ async function handleScan(req, res) {
         try { client.end(); } catch {}
       }
     } catch (err) {
-      console.error(`[Salvo Engine] scan ${scanId} failed:`, err);
+      console.error(`[Fletch Engine] scan ${scanId} failed:`, err);
       scanState.status = 'failed';
       scanState.error = err.message;
       activeScanId = null;
@@ -427,37 +416,14 @@ async function handlePrep(req, res, jobUrl) {
   const decoded = decodeURIComponent(jobUrl);
   const job = (await findSavedJob(decoded)) || { url: decoded, company: 'Company', title: 'Role' };
 
-  // Find tailored resume
-  let meta = null;
-  if (existsSync(GENERATED_DIR)) {
-    const dirs = await readdir(GENERATED_DIR);
-    for (const d of dirs) {
-      const metaPath = join(GENERATED_DIR, d, 'meta.json');
-      if (!existsSync(metaPath)) continue;
-      try {
-        const m = JSON.parse(await readFile(metaPath, 'utf8'));
-        if (m.url === decoded) { meta = m; break; }
-      } catch {}
-    }
-  }
-
-  const { name: atsName, handler } = detectAtsHandler(job.url);
-  const applyUrl = atsName === 'ashby' && handler.applicationUrl ? handler.applicationUrl(job.url) : job.url;
+  const meta = await findTailoredMeta(decoded);
 
   try {
     const browser = await chromium.launch({ headless: false });
-    const page = await browser.newPage();
-    await page.goto(applyUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(1500);
-
-    const profile = await loadProfile();
-    const resumePath = meta?.resumePdfPath;
-    const coverPath = meta?.coverPdfPath;
-
-    const { filled, needsReview } = await handler.fill(page, {
-      profile,
-      resumePath,
-      coverLetterPath: coverPath,
+    const { ats: atsName, applyUrl, filled, needsReview } = await openAndFill(browser, job, {
+      profile: await loadProfile(),
+      resumePath: meta?.resumePdfPath,
+      coverLetterPath: meta?.coverPdfPath,
     });
 
     // Mark as prepared in spreadsheet
@@ -517,6 +483,41 @@ async function handleResume(req, res) {
     rescoreSavedJobs({ reason: 'resume' });
     return sendJson(res, 200, { ok: true, rescoring: true });
   }
+}
+
+async function handleAutopilot(req, res, url) {
+  const route = url.pathname.replace('/api/autopilot/', '');
+  if (route === 'settings' && req.method === 'GET') return sendJson(res, 200, { settings: await loadSettings() });
+  if (route === 'settings' && req.method === 'PUT') return sendJson(res, 200, { settings: await saveSettings((await readJsonBody(req)).settings || {}) });
+  if (route === 'preview' && req.method === 'GET') {
+    const jobs = pickJobs(await loadAllJobs(), await loadSettings(), await doneUrls(STORE));
+    return sendJson(res, 200, { jobs: jobs.map(({ url, title, company, location, source, combinedScore, score }) => ({ url, title, company, location, source, score: combinedScore ?? score ?? 0 })) });
+  }
+  if (route === 'status' && req.method === 'GET') return sendJson(res, 200, getRun());
+  if (route === 'run' && req.method === 'POST') {
+    if (!(await readJsonBody(req)).confirm) return sendJson(res, 400, { error: 'Confirmation required. Auto-apply opens filled forms and never sends them.' });
+    try {
+      return sendJson(res, 200, await startRun(STORE));
+    } catch (err) {
+      if (err.code) return sendJson(res, err.status, { code: err.code, error: err.message });
+      throw err;
+    }
+  }
+  if (route === 'applied' && req.method === 'POST') {
+    const { url: jobUrl } = await readJsonBody(req);
+    if (!jobUrl) return sendJson(res, 400, { error: 'url is required' });
+    await markApplied(jobUrl, STORE);
+    return sendJson(res, 200, { ok: true });
+  }
+  sendJson(res, 404, { error: 'Route not found' });
+}
+
+async function handleContacts(url, res) {
+  const jobUrl = url.searchParams.get('url');
+  if (!jobUrl) return sendJson(res, 400, { error: 'url is required' });
+  const job = await findSavedJob(jobUrl);
+  if (!job) return sendJson(res, 404, { error: 'Job not found' });
+  sendJson(res, 200, await findContacts(job, { refresh: url.searchParams.get('refresh') === '1' }));
 }
 
 async function handleScoring(req, res) {
@@ -630,7 +631,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(verdict.status, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ error: verdict.reason }));
   }
-  res.salvoOrigin = verdict.origin;
+  res.fletchOrigin = verdict.origin;
   const url = new URL(req.url, `http://${req.headers.host}`);
 
   if (req.method === 'OPTIONS') {
@@ -670,18 +671,20 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/rescore/status' && req.method === 'GET') return sendJson(res, 200, getRescoreStatus());
     if (url.pathname === '/api/applications') return await handleApplications(req, res, url);
     if (url.pathname === '/api/files/download') return await handleDownload(url, res);
+    if (url.pathname.startsWith('/api/autopilot/')) return await handleAutopilot(req, res, url);
+    if (url.pathname === '/api/contacts' && req.method === 'GET') return await handleContacts(url, res);
 
     sendJson(res, 404, { error: 'Route not found' });
   } catch (err) {
     // Log the stack locally; never send it to the caller.
-    console.error('[Salvo Engine]', err);
+    console.error('[Fletch Engine]', err);
     sendJson(res, err.status || 500, { error: err.status ? err.message : 'Internal error' });
   }
 });
 
 if (process.argv[1] && process.argv[1].endsWith('server.mjs')) {
   server.listen(PORT, '127.0.0.1', () => {
-    console.log(`[Salvo Engine] Server listening on http://127.0.0.1:${PORT}`);
+    console.log(`[Fletch Engine] Server listening on http://127.0.0.1:${PORT}`);
   });
 }
 

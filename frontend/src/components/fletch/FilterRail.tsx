@@ -2,7 +2,7 @@
 
 import React from "react";
 import { MapPin, Search, X } from "lucide-react";
-import { JobSearchResult } from "@/lib/salvoClient";
+import { JobSearchResult } from "@/lib/fletchClient";
 import { bandColor, bandFor } from "@/lib/jobScore";
 
 export type Level = "any" | "early" | "senior";

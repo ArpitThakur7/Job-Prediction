@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { salvoClient, SalvoApiError, type Review } from "@/lib/salvoClient";
+import { fletchClient, FletchApiError, type Review } from "@/lib/fletchClient";
 
 const ERRORS: Record<string, { text: string; href?: string; link?: string }> = {
   RESUME_MISSING: { text: "Upload your resume first, so the review has something to compare.", href: "/analyzer", link: "Upload resume" },
@@ -20,7 +20,7 @@ export default function AiReview({ url, ruleScore, initial }: { url: string; rul
   useEffect(() => {
     if (initial) return;
     let live = true;
-    salvoClient
+    fletchClient
       .getReview(url)
       .then((r) => live && setReview(r))
       .catch(() => {})
@@ -34,9 +34,9 @@ export default function AiReview({ url, ruleScore, initial }: { url: string; rul
     setRunning(true);
     setError(null);
     try {
-      setReview(await salvoClient.requestReview(url));
+      setReview(await fletchClient.requestReview(url));
     } catch (e) {
-      setError(e instanceof SalvoApiError ? { code: e.code, message: e.message } : { message: "The review didn't finish. Try again." });
+      setError(e instanceof FletchApiError ? { code: e.code, message: e.message } : { message: "The review didn't finish. Try again." });
     } finally {
       setRunning(false);
     }

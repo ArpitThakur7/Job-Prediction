@@ -1,15 +1,15 @@
 /**
- * Typed API Client for Salvo Companion Engine
- * All methods check res.ok and throw SalvoApiError on failures.
+ * Typed API Client for Fletch Companion Engine
+ * All methods check res.ok and throw FletchApiError on failures.
  */
 
-export const SALVO_API_URL = process.env.NEXT_PUBLIC_SALVO_API || "http://127.0.0.1:4173";
+export const FLETCH_API_URL = process.env.NEXT_PUBLIC_FLETCH_API || "http://127.0.0.1:4173";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-export interface SalvoJob {
+export interface FletchJob {
   url: string;
   company: string;
   title: string;
@@ -56,14 +56,14 @@ export interface JobSearch {
 }
 
 export interface JobSearchResult {
-  jobs: SalvoJob[];
+  jobs: FletchJob[];
   total: number;
   scannedAt: string | null;
   /** Counts over the whole feed (or saved list) before the filters, for the filter panel. */
   facets: { sources: [string, number][]; histogram: number[]; hiddenCount: number };
 }
 
-export interface SalvoStats {
+export interface FletchStats {
   total: number;
   stale: number;
   kept: number;
@@ -157,14 +157,57 @@ function asReview(x: unknown): Review | null {
   return r && typeof r.score === "number" && Array.isArray(r.fits) && Array.isArray(r.gaps) ? r : null;
 }
 
-export class SalvoApiError extends Error {
+export interface AutopilotSettings {
+  minScore: number;
+  maxJobs: number;
+  maxPerCompany: number;
+  /** tailored: a new resume written for each job. master: engine/data/resume/resume.pdf as it is. */
+  resumeMode: "tailored" | "master";
+  attachCoverLetter: boolean;
+  knownAtsOnly: boolean;
+  sources: string[];
+  skipCompanies: string[];
+  findContacts: boolean;
+}
+
+export interface CompanyContacts {
+  company: string;
+  website: string | null;
+  emails: { email: string; source: string }[];
+  people: { name: string; role: string; source: string; linkedin: string }[];
+  searchLinks: { label: string; url: string }[];
+  foundAt: string;
+}
+
+export interface AutopilotItem {
+  url: string;
+  company: string;
+  title: string;
+  score: number;
+  state: "queued" | "tailoring" | "opening" | "ready" | "applied" | "failed";
+  ats?: string;
+  filled?: string[];
+  needsReview?: string[];
+  error?: string;
+  contacts?: CompanyContacts | null;
+}
+
+export interface AutopilotRun {
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  settings: AutopilotSettings | null;
+  items: AutopilotItem[];
+}
+
+export class FletchApiError extends Error {
   public status: number;
   public endpoint: string;
   public body: any;
 
   constructor(message: string, status: number, endpoint: string, body?: any) {
     super(message);
-    this.name = "SalvoApiError";
+    this.name = "FletchApiError";
     this.status = status;
     this.endpoint = endpoint;
     this.body = body;
@@ -191,25 +234,25 @@ export class SalvoApiError extends Error {
 async function safeFetch(endpoint: string, init?: RequestInit): Promise<any> {
   let res: Response | null = null;
   try {
-    res = await fetch(`${SALVO_API_URL}${endpoint}`, init);
+    res = await fetch(`${FLETCH_API_URL}${endpoint}`, init);
   } catch {
     // If engine is unreachable and in browser, attempt fallback via Next.js internal route
     if (typeof window !== "undefined") {
       try {
         // Only GET /api/jobs has a Next fallback route; the search endpoint does not.
         if (/^\/api\/jobs(\?|$)/.test(endpoint)) {
-          const fallbackEndpoint = endpoint.replace(/^\/api\/jobs/, "/api/salvo/jobs");
+          const fallbackEndpoint = endpoint.replace(/^\/api\/jobs/, "/api/fletch/jobs");
           res = await fetch(fallbackEndpoint, init);
         } else if (endpoint.startsWith("/api/health")) {
-          res = await fetch("/api/salvo/health", init);
+          res = await fetch("/api/fletch/health", init);
         }
       } catch {
         // Fallback also failed
       }
     }
     if (!res) {
-      throw new SalvoApiError(
-        `Engine unreachable at ${SALVO_API_URL}. Is the Salvo engine running?`,
+      throw new FletchApiError(
+        `Engine unreachable at ${FLETCH_API_URL}. Is the Fletch engine running?`,
         0,
         endpoint,
       );
@@ -221,7 +264,7 @@ async function safeFetch(endpoint: string, init?: RequestInit): Promise<any> {
     try {
       body = await res.json();
     } catch {}
-    throw new SalvoApiError(
+    throw new FletchApiError(
       body?.error || `Request failed: ${res.status} ${res.statusText}`,
       res.status,
       endpoint,
@@ -235,10 +278,10 @@ async function safeFetch(endpoint: string, init?: RequestInit): Promise<any> {
 async function safeFetchRaw(endpoint: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${SALVO_API_URL}${endpoint}`, init);
+    res = await fetch(`${FLETCH_API_URL}${endpoint}`, init);
   } catch {
-    throw new SalvoApiError(
-      `Engine unreachable at ${SALVO_API_URL}. Is the Salvo engine running?`,
+    throw new FletchApiError(
+      `Engine unreachable at ${FLETCH_API_URL}. Is the Fletch engine running?`,
       0,
       endpoint,
     );
@@ -246,7 +289,7 @@ async function safeFetchRaw(endpoint: string, init?: RequestInit): Promise<Respo
   if (!res.ok) {
     let body: any = null;
     try { body = await res.json(); } catch {}
-    throw new SalvoApiError(
+    throw new FletchApiError(
       body?.error || `Request failed: ${res.status} ${res.statusText}`,
       res.status,
       endpoint,
@@ -260,16 +303,16 @@ async function safeFetchRaw(endpoint: string, init?: RequestInit): Promise<Respo
 // Client
 // ---------------------------------------------------------------------------
 
-export const salvoClient = {
+export const fletchClient = {
   async getHealth(): Promise<EngineHealth> {
     try {
-      const res = await fetch(`${SALVO_API_URL}/api/health`, { signal: AbortSignal.timeout(1500) });
+      const res = await fetch(`${FLETCH_API_URL}/api/health`, { signal: AbortSignal.timeout(1500) });
       if (res.ok) return await res.json();
     } catch {}
 
     if (typeof window !== "undefined") {
       try {
-        const fallback = await fetch("/api/salvo/health", { signal: AbortSignal.timeout(1500) });
+        const fallback = await fetch("/api/fletch/health", { signal: AbortSignal.timeout(1500) });
         if (fallback.ok) return await fallback.json();
       } catch {}
     }
@@ -298,7 +341,7 @@ export const salvoClient = {
 
     function connect() {
       if (closed) return;
-      es = new EventSource(`${SALVO_API_URL}/api/scan/${scanId}/stream`);
+      es = new EventSource(`${FLETCH_API_URL}/api/scan/${scanId}/stream`);
 
       es.onmessage = (event) => {
         retries = 0; // reset on successful message
@@ -310,7 +353,7 @@ export const salvoClient = {
             controller.close();
           }
         } catch (err) {
-          console.error("[SalvoSSE] Parse error:", err);
+          console.error("[FletchSSE] Parse error:", err);
         }
       };
 
@@ -320,11 +363,11 @@ export const salvoClient = {
         if (retries < maxRetries) {
           retries++;
           const delay = Math.min(1000 * Math.pow(2, retries), 8000);
-          console.warn(`[SalvoSSE] Reconnecting in ${delay}ms (attempt ${retries}/${maxRetries})...`);
+          console.warn(`[FletchSSE] Reconnecting in ${delay}ms (attempt ${retries}/${maxRetries})...`);
           onMessage({ type: "reconnecting", attempt: retries, maxRetries });
           setTimeout(connect, delay);
         } else {
-          console.error("[SalvoSSE] Max retries exhausted.");
+          console.error("[FletchSSE] Max retries exhausted.");
           if (onError) onError(err);
           onMessage({ type: "error", error: "SSE connection lost after max retries." });
         }
@@ -384,16 +427,16 @@ export const salvoClient = {
     try {
       return asReview(await safeFetch(`/api/jobs/${encodeURIComponent(jobUrl)}/review`));
     } catch (e) {
-      if (e instanceof SalvoApiError && (e.code === "NO_REVIEW" || e.status === 404)) return null;
+      if (e instanceof FletchApiError && (e.code === "NO_REVIEW" || e.status === 404)) return null;
       throw e;
     }
   },
 
-  /** Runs the AI review (or returns the cached one). Throws SalvoApiError with code RESUME_MISSING or NO_AI_KEY. */
+  /** Runs the AI review (or returns the cached one). Throws FletchApiError with code RESUME_MISSING or NO_AI_KEY. */
   async requestReview(jobUrl: string): Promise<Review> {
     const endpoint = `/api/jobs/${encodeURIComponent(jobUrl)}/review`;
     const review = asReview(await safeFetch(endpoint, { method: "POST" }));
-    if (!review) throw new SalvoApiError("The engine didn't return a review. Update the engine and try again.", 502, endpoint);
+    if (!review) throw new FletchApiError("The engine didn't return a review. Update the engine and try again.", 502, endpoint);
     return review;
   },
 
@@ -415,6 +458,47 @@ export const salvoClient = {
     });
   },
 
+  async getAutopilotSettings(): Promise<{ settings: AutopilotSettings }> {
+    return safeFetch("/api/autopilot/settings");
+  },
+
+  async saveAutopilotSettings(settings: AutopilotSettings): Promise<{ settings: AutopilotSettings }> {
+    return safeFetch("/api/autopilot/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ settings }),
+    });
+  },
+
+  async previewAutopilot(): Promise<{ jobs: { url: string; title: string; company: string; location: string; source: string; score: number }[] }> {
+    return safeFetch("/api/autopilot/preview");
+  },
+
+  /** Opens each picked job's form, filled, in a browser tab. The engine never sends a form. */
+  async startAutopilot(): Promise<AutopilotRun> {
+    return safeFetch("/api/autopilot/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: true }),
+    });
+  },
+
+  async getAutopilotStatus(): Promise<AutopilotRun> {
+    return safeFetch("/api/autopilot/status");
+  },
+
+  async markAutopilotApplied(url: string) {
+    return safeFetch("/api/autopilot/applied", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+  },
+
+  async getContacts(jobUrl: string, refresh = false): Promise<CompanyContacts> {
+    return safeFetch(`/api/contacts?url=${encodeURIComponent(jobUrl)}${refresh ? "&refresh=1" : ""}`);
+  },
+
   /** Engine rescoring all saved jobs after a resume change (Plan A). */
   async getRescoreStatus(): Promise<{ running: boolean; done: number; total: number; resumeHash: string | null }> {
     return safeFetch("/api/rescore/status");
@@ -433,7 +517,7 @@ export const salvoClient = {
   },
 
   getExportUrl(format: "xlsx" | "csv") {
-    return `${SALVO_API_URL}/api/applications?format=${format}`;
+    return `${FLETCH_API_URL}/api/applications?format=${format}`;
   },
 
   async getProfile() {

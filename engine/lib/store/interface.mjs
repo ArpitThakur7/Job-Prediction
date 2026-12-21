@@ -1,5 +1,5 @@
 /**
- * Abstract Store interface for Salvo application data persistence.
+ * Abstract Store interface for Fletch application data persistence.
  *
  * Implementations must satisfy:
  * - Applications data retrieval and filtering.

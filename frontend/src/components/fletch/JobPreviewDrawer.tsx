@@ -4,17 +4,18 @@ import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { Calendar, Copy, ExternalLink, MapPin, Star, X } from "lucide-react";
-import { SalvoJob } from "@/lib/salvoClient";
+import { FletchJob } from "@/lib/fletchClient";
 import { isEarlyCareer, isRemote, jobScore, jobSource } from "@/lib/jobScore";
 import ScoreBreakdown from "@/components/score/ScoreBreakdown";
+import ContactsList from "./ContactsList";
 
 interface JobPreviewDrawerProps {
-  job: SalvoJob | null;
+  job: FletchJob | null;
   isOpen: boolean;
   onClose: () => void;
-  onTailorClick?: (job: SalvoJob) => void;
-  onApplyClick?: (job: SalvoJob) => void;
-  onToggleSave?: (job: SalvoJob) => void;
+  onTailorClick?: (job: FletchJob) => void;
+  onApplyClick?: (job: FletchJob) => void;
+  onToggleSave?: (job: FletchJob) => void;
   isSaved?: boolean;
 }
 
@@ -150,6 +151,11 @@ export const JobPreviewDrawer: React.FC<JobPreviewDrawerProps> = ({
                 <div className="max-w-[68ch] whitespace-pre-wrap rounded-xl p-5 text-[15px] leading-relaxed" style={{ background: "var(--page)" }}>
                   {job.description || "This posting's full text wasn't captured. Open the original post to read it."}
                 </div>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="m-0 font-sans text-[16px] font-semibold">Hiring contacts</h3>
+                <ContactsList key={job.url} jobUrl={job.url} />
               </section>
 
               <Link href={`/jobs/detail?url=${encodeURIComponent(job.url)}`} className="inline-block min-h-[44px] py-2 font-semibold underline underline-offset-4">

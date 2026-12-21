@@ -3,14 +3,14 @@
 import React, { useState } from "react";
 import { X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { salvoClient, SalvoApiError, SalvoJob } from "@/lib/salvoClient";
+import { fletchClient, FletchApiError, FletchJob } from "@/lib/fletchClient";
 import { useToast } from "@/context/ToastContext";
 
 interface ApplyModalProps {
-  job: SalvoJob | null;
+  job: FletchJob | null;
   isOpen: boolean;
   onClose: () => void;
-  onApplicationSubmitted?: (job: SalvoJob) => void;
+  onApplicationSubmitted?: (job: FletchJob) => void;
 }
 
 /**
@@ -37,16 +37,16 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({ job, isOpen, onClose, on
     setError(null);
     try {
       // "India Market" makes the engine look in the Applications sheet first, then India Market.
-      await salvoClient.patchApplication(job.url, "status", "applied", "India Market");
-      await salvoClient.patchApplication(job.url, "appliedOn", new Date().toLocaleDateString("en-CA"), "India Market");
+      await fletchClient.patchApplication(job.url, "status", "applied", "India Market");
+      await fletchClient.patchApplication(job.url, "appliedOn", new Date().toLocaleDateString("en-CA"), "India Market");
       onApplicationSubmitted?.(job);
       addToast({ type: "success", title: "Marked as applied", message: `${job.title} at ${job.company} is in your tracker.` });
       close();
     } catch (e) {
       setError(
-        e instanceof SalvoApiError && e.isConflict
+        e instanceof FletchApiError && e.isConflict
           ? "The tracker file is open in Excel. Close it there, then try again."
-          : e instanceof SalvoApiError && e.isOffline
+          : e instanceof FletchApiError && e.isOffline
             ? "The job engine isn't running, so the tracker can't be updated. Start it, then try again."
             : "This job isn't in your tracker yet. Run a scan, then mark it as applied from the tracker."
       );

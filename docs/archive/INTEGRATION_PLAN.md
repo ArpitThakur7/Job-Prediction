@@ -1,6 +1,6 @@
-# 🧭 Salvo Integration Plan: Agentic Job Applier & 3D Job Prediction Platform
+# 🧭 Fletch Integration Plan: Agentic Job Applier & 3D Job Prediction Platform
 
-This document outlines the architectural plan for integrating **Salvo** (Zero-Auth Job Discovery, Fit-Scoring, Truth-Bounded Resume Tailoring & Form Pre-filler from `C:\Users\admin\Desktop\AUTO_JOB`) into **Project 1** (Next.js 16 + React 19 + Three.js 3D WebGL + FastAPI + XGBoost ML Platform).
+This document outlines the architectural plan for integrating **Fletch** (Zero-Auth Job Discovery, Fit-Scoring, Truth-Bounded Resume Tailoring & Form Pre-filler from `C:\Users\admin\Desktop\AUTO_JOB`) into **Project 1** (Next.js 16 + React 19 + Three.js 3D WebGL + FastAPI + XGBoost ML Platform).
 
 ---
 
@@ -12,7 +12,7 @@ This document outlines the architectural plan for integrating **Salvo** (Zero-Au
 - **Backend**: Python 3.13 / FastAPI 0.115 on port 8000 (`backend/main.py`), MongoDB 7.0 (MERN), Redis 7.0, Pinecone Vector DB, Apache Kafka, Apache Spark.
 - **Machine Learning**: Supervised XGBoost classifier (`ml/model/xgb_matcher.pkl`) evaluating 9 pair features (`skill_overlap_count`, `skill_overlap_ratio`, `experience_gap`, `education_score`, `location_match`, `category_match`, `title_relevance`, `semantic_similarity`, `skills_count_resume`), yielding calibrated `match_probability` and SHAP explanations.
 
-### 1.2 Project 2 (Salvo: Agentic Discovery & Human-in-the-Loop Applier)
+### 1.2 Project 2 (Fletch: Agentic Discovery & Human-in-the-Loop Applier)
 - Sourced directly from `C:\Users\admin\Desktop\AUTO_JOB`.
 - **Runtime**: Node.js ESM (`"type": "module"`, Node >= 18).
 - **Zero-Auth Discovery Providers**: Greenhouse, Lever, Ashby, RemoteOK, Remotive, Hacker News "Who is Hiring", Unstop (public API only), Simplify-GitHub. All adhere to `{ id, detect, fetch }`.
@@ -28,10 +28,10 @@ This document outlines the architectural plan for integrating **Salvo** (Zero-Au
 ### 2.1 The Challenge
 1. **Local-First & Privacy Philosophy**: Secrets, API keys, resume text, and Excel records must remain on the user's local workstation.
 2. **Playwright Execution Environment**: Playwright headed browser pre-filling and PDF rendering require a genuine operating system with Chromium binaries, desktop UI access, and local file I/O. They cannot execute inside serverless cloud hostings (e.g. Vercel / Netlify edge).
-3. **Language Boundary**: Salvo is pure Node ESM; the host backend is Python FastAPI; the host frontend is Next.js 16 (Node runtime).
+3. **Language Boundary**: Fletch is pure Node ESM; the host backend is Python FastAPI; the host frontend is Next.js 16 (Node runtime).
 
 ### 2.2 Selected Architecture: Companion Node Engine (`engine/`)
-We establish a dedicated Node.js ESM companion engine (`engine/`) running locally on port `4173` (or customizable via `SALVO_PORT`):
+We establish a dedicated Node.js ESM companion engine (`engine/`) running locally on port `4173` (or customizable via `FLETCH_PORT`):
 
 ```mermaid
 graph TD
@@ -40,7 +40,7 @@ graph TD
     end
 
     subgraph Host ["Local Workstation (Privacy Boundary)"]
-        Engine["Salvo Companion Engine (Node ESM)<br/>(Port 4173 / Localhost)"]
+        Engine["Fletch Companion Engine (Node ESM)<br/>(Port 4173 / Localhost)"]
         PyBackend["Python FastAPI Backend<br/>(Port 8000)"]
         ML["XGBoost ML Matcher<br/>(ml/predict.py)"]
         Playwright["Playwright Chromium<br/>(Headless PDF / Headed Pre-fill)"]
@@ -84,7 +84,7 @@ graph TD
 
 ## 3. Storage Layer & The Store Interface
 
-To honor Salvo's single-source-of-truth philosophy while enabling future flexibility, data access is abstracted behind a clean `Store` interface:
+To honor Fletch's single-source-of-truth philosophy while enabling future flexibility, data access is abstracted behind a clean `Store` interface:
 
 ```mermaid
 classDiagram
@@ -131,7 +131,7 @@ classDiagram
 
 ## 4. Dual-Signal Scoring Architecture
 
-Salvo's deterministic scoring and Project 1's XGBoost ML model work together as complementary signals:
+Fletch's deterministic scoring and Project 1's XGBoost ML model work together as complementary signals:
 
 ```mermaid
 flowchart LR
@@ -140,7 +140,7 @@ flowchart LR
     Filter -->|Passed| Scoring["Dual Scoring Engine"]
 
     subgraph Scoring
-        Det["Salvo Deterministic Scorer<br/>• Stack keywords (0-2.6)<br/>• Title match (1.25)<br/>• Location gate (0-1.25)<br/>• Internship signal (0.25)<br/>Normalized: 0 - 100"]
+        Det["Fletch Deterministic Scorer<br/>• Stack keywords (0-2.6)<br/>• Title match (1.25)<br/>• Location gate (0-1.25)<br/>• Internship signal (0.25)<br/>Normalized: 0 - 100"]
         ML["Project 1 XGBoost ML Matcher<br/>• Semantic similarity<br/>• Experience gap<br/>• Education match<br/>• Skill token overlap<br/>Probability: 0 - 100"]
         Combine["Combined Weighted Score<br/>W_relevance * S_rel + W_ml * S_ml"]
     end
@@ -165,7 +165,7 @@ sequenceDiagram
     autonumber
     actor User as Candidate / User
     participant UI as 3D Frontend (/jobs/[id])
-    participant Engine as Salvo Engine
+    participant Engine as Fletch Engine
     participant Guard as Truthfulness Guard
     participant LLM as Claude / Gemini API
     participant Playwright as Playwright PDF Renderer
@@ -204,7 +204,7 @@ sequenceDiagram
     autonumber
     actor User as Candidate / User
     participant UI as 3D Frontend
-    participant Engine as Salvo Engine
+    participant Engine as Fletch Engine
     participant Playwright as Headed Chromium Browser
     participant ATS as Job Board (Greenhouse / Ashby / Lever)
 
@@ -236,7 +236,7 @@ JOB_PREDICTION/
 │   ├── ARCHITECTURE.md           # System architecture overview
 │   ├── ADDING_A_PROVIDER.md      # Template for new discovery providers
 │   └── TAILORING_PROMPT.md       # System prompt specification
-├── engine/                       # Ported Salvo core (Node ESM)
+├── engine/                       # Ported Fletch core (Node ESM)
 │   ├── server.mjs                # Local HTTP/REST & SSE Engine Server
 │   ├── package.json              # Engine dependencies (ExcelJS, Playwright, etc.)
 │   ├── config/
@@ -293,15 +293,15 @@ JOB_PREDICTION/
 │       │   ├── resume/           # Master resume & portfolio facts editor
 │       │   │   └── page.tsx
 │       │   └── settings/
-│       │       └── salvo/        # Profile editor, boards health, model status
+│       │       └── fletch/        # Profile editor, boards health, model status
 │       │           └── page.tsx
 │       └── components/
-│           ├── salvo/            # Salvo 3D UI cards, diff viewers, score orbs
+│           ├── fletch/            # Fletch 3D UI cards, diff viewers, score orbs
 │           └── 3d/               # Existing 3D components reused
 ├── backend/                      # Python FastAPI Backend (Port 8000)
 │   └── routes/match.py           # Existing XGBoost match endpoint
 └── tests/
-    ├── salvo/                    # Ported and expanded engine tests
+    ├── fletch/                    # Ported and expanded engine tests
     │   ├── test_providers.mjs    # Provider contract and mock fetch tests
     │   ├── test_filter.mjs       # Deterministic scoring tests
     │   ├── test_xlsx_merge.mjs   # Non-destructive merge tests
@@ -361,7 +361,7 @@ The Engine exposes a typed REST and Server-Sent Events (SSE) API on `http://127.
 ### Phase 4: 3D Frontend Integration
 - Build `/jobs` and `/jobs/[id]` pages inside the Next.js 16 app with 3D card tilt physics, animated score orbs, and live scan telemetry.
 - Build `/resume` editor with markdown preview and portfolio fact management.
-- Build `/settings/salvo` for profile configuration, board health diagnostics, and model status.
+- Build `/settings/fletch` for profile configuration, board health diagnostics, and model status.
 - Ensure full responsiveness, dark/light theme synchronization, and 2D fallback.
 
 ### Phase 5: Assisted Apply & Application Tracker
@@ -380,8 +380,8 @@ The Engine exposes a typed REST and Server-Sent Events (SSE) API on `http://127.
 ## 10. Blocking Questions & Recommendations for Approval
 
 1. **Companion Node Engine Process**:
-   - *Recommendation*: Run the Salvo companion engine as a background local process on `http://127.0.0.1:4173` via a simple root command `npm run engine` (or unified `run.bat`). Next.js talks directly to this endpoint. This completely avoids Next.js/Turbopack native packaging issues with Playwright and Chromium.
+   - *Recommendation*: Run the Fletch companion engine as a background local process on `http://127.0.0.1:4173` via a simple root command `npm run engine` (or unified `run.bat`). Next.js talks directly to this endpoint. This completely avoids Next.js/Turbopack native packaging issues with Playwright and Chromium.
 2. **Deterministic Score Normalization**:
-   - *Recommendation*: Scale Salvo's raw 0-5 fit score to 0-100, combine with XGBoost's 0-100 match probability using default weights (60% Salvo relevance + 40% XGBoost ML score), fully configurable in `config/profile.yaml`.
+   - *Recommendation*: Scale Fletch's raw 0-5 fit score to 0-100, combine with XGBoost's 0-100 match probability using default weights (60% Fletch relevance + 40% XGBoost ML score), fully configurable in `config/profile.yaml`.
 3. **Storage Priority**:
    - *Recommendation*: Use `data/applications.xlsx` as canonical storage, with optional background read-mirroring to MongoDB for existing analytics widgets.

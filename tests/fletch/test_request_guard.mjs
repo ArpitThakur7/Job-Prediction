@@ -40,8 +40,8 @@ test('CORS headers echo only an approved origin, never "*"', () => {
   assert.equal(h.Vary, 'Origin');
 });
 
-test('SALVO_ALLOWED_ORIGINS overrides the default list', () => {
-  const set = allowedOrigins({ SALVO_ALLOWED_ORIGINS: 'http://a.test:3000/, http://b.test' });
+test('FLETCH_ALLOWED_ORIGINS overrides the default list', () => {
+  const set = allowedOrigins({ FLETCH_ALLOWED_ORIGINS: 'http://a.test:3000/, http://b.test' });
   assert.deepEqual([...set], ['http://a.test:3000', 'http://b.test']);
 });
 

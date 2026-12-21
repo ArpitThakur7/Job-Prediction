@@ -14,7 +14,7 @@ and writes a resume tailored to that one job, using only facts from your own mas
 
 [Live demo](https://arpitthakur7.github.io/Job-Prediction/) · [Screenshots](#screenshots) · [Quickstart](#quickstart) · [Job sources](#job-sources) · [Filters](#filters) · [How scoring works](#how-scoring-works) · [Security](SECURITY.md)
 
-<sub>Formerly <em>Job Prediction</em>. <strong>Fletch</strong> is the app; <strong>Salvo</strong> is its engine that scans job boards.</sub>
+<sub>Formerly <em>Job Prediction</em>. Its job engine started from <a href="https://github.com/adityamittal-dot/salvo-oss">salvo-oss</a> by Aditya Mittal (MIT).</sub>
 
 <img src="docs/screenshots/demo.gif" width="900" alt="Fletch: the home page turns scored jobs into a city of towers; the job feed lists 13,650 jobs by fit; filters narrow them; a job opens with its score broken down" />
 
@@ -89,7 +89,7 @@ Then start the three parts. On Windows, `run.bat` does all of this, and `stop.ba
 
 ```bash
 uvicorn backend.main:app --port 8000      # backend API      → http://127.0.0.1:8000/docs
-npm --prefix engine start                 # Salvo engine     → http://127.0.0.1:4173
+npm --prefix engine start                 # Fletch engine     → http://127.0.0.1:4173
 npm --prefix frontend run dev             # Fletch           → http://localhost:3000
 ```
 
@@ -143,9 +143,9 @@ title and location, since few boards send them as fields.
 ```mermaid
 flowchart LR
     you([You]) --> web["<b>Fletch web app</b><br/>Next.js 16 · React 19<br/>:3000"]
-    web -- "scan · filter · tailor · track" --> salvo
+    web -- "scan · filter · tailor · track" --> fletch
     web -- "resume check · accounts" --> api
-    subgraph salvo ["Salvo engine · Node · :4173"]
+    subgraph fletch ["Fletch engine · Node · :4173"]
         boards["18 providers<br/>160 boards"] --> feed[("pipeline.json<br/>every fresh job")]
         feed --> search["Job search<br/>filters · sort · pages"]
         review["AI review<br/>(on demand, cached)"]
@@ -163,11 +163,11 @@ flowchart LR
 | Folder | What's in it |
 |---|---|
 | `frontend/` | The web app: home, job feed and filters, resume studio, resume check, tracker |
-| `engine/` | Salvo: job sources, job search, scoring, tailoring, truth guard, tracker |
+| `engine/` | Fletch: job sources, job search, scoring, tailoring, truth guard, tracker |
 | `backend/` | API: fit score, resume parsing, resume quality (ATS) check, auth |
 | `ml/` | Rule-based helpers: skill matching, education and seniority (no ML model) |
 | `scripts/` | Data ingestion and database seeding |
-| `tests/` | Python tests (`tests/unit`, `tests/integration`) and engine tests (`tests/salvo`) |
+| `tests/` | Python tests (`tests/unit`, `tests/integration`) and engine tests (`tests/fletch`) |
 | `docs/` | Architecture, decisions, job sources, how to add a job board, archived history |
 
 ## How scoring works
@@ -214,7 +214,7 @@ Ideas and bug reports are welcome in [issues](https://github.com/ArpitThakur7/Jo
 
 ```bash
 python -m pytest tests                # Python: API, fit score, security
-node --test tests/salvo/*.mjs         # engine: sources, job search, scoring, truth guard, API
+node --test tests/fletch/*.mjs         # engine: sources, job search, scoring, truth guard, API
 cd frontend && npx tsc --noEmit && cd ..   # frontend type check
 pre-commit install                    # ruff, mypy, gitleaks secret scanning on every commit
 ```

@@ -1,8 +1,8 @@
 {
-  "name": "salvo-engine",
+  "name": "fletch-engine",
   "version": "0.1.0",
   "type": "module",
-  "description": "Companion engine for Salvo: zero-auth job discovery, dual scoring, truth-bounded tailoring, and assisted ATS application prep.",
+  "description": "Companion engine for Fletch: zero-auth job discovery, dual scoring, truth-bounded tailoring, and assisted ATS application prep.",
   "license": "MIT",
   "engines": {
     "node": ">=18"
@@ -18,7 +18,7 @@
     "re-render": "node re-render.mjs",
     "prep": "node prep-applications.mjs",
     "track": "node tracker.mjs",
-    "test": "node --test ../tests/salvo/*.mjs"
+    "test": "node --test ../tests/fletch/*.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",

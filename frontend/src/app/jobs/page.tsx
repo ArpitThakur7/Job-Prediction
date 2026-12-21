@@ -2,28 +2,30 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, SlidersHorizontal, X } from "lucide-react";
-import { salvoClient, SalvoJob, SalvoApiError, JobSearchResult } from "@/lib/salvoClient";
+import { fletchClient, FletchJob, FletchApiError, JobSearchResult } from "@/lib/fletchClient";
 import { jobScore } from "@/lib/jobScore";
-import JobRowList from "@/components/salvo/JobRowList";
-import JobPreviewDrawer from "@/components/salvo/JobPreviewDrawer";
-import ScanModal from "@/components/salvo/ScanModal";
-import TailorModal from "@/components/salvo/TailorModal";
-import ApplyModal from "@/components/salvo/ApplyModal";
-import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
-import FilterRail, { defaultFilters, Filters, jobTypes, levels, Market, postedWithins, topics, workModes } from "@/components/salvo/FilterRail";
+import JobRowList from "@/components/fletch/JobRowList";
+import JobPreviewDrawer from "@/components/fletch/JobPreviewDrawer";
+import ScanModal from "@/components/fletch/ScanModal";
+import TailorModal from "@/components/fletch/TailorModal";
+import ApplyModal from "@/components/fletch/ApplyModal";
+import AutoApplyModal from "@/components/fletch/AutoApplyModal";
+import FletchConnectionGuard from "@/components/fletch/FletchConnectionGuard";
+import FilterRail, { defaultFilters, Filters, jobTypes, levels, Market, postedWithins, topics, workModes } from "@/components/fletch/FilterRail";
 import { useToast } from "@/context/ToastContext";
 import { playPixelFx } from "@/components/fx/pixelFx";
 
 type SortBy = "fit" | "newest" | "company";
 
-const SAVED_KEY = "salvo_saved_job_urls";
-const HIDDEN_KEY = "salvo_dismissed_job_urls";
+const SAVED_KEY = "fletch_saved_job_urls";
+const HIDDEN_KEY = "fletch_dismissed_job_urls";
 const CELEBRATED_KEY = "fletch_strong_seen_urls";
 const PAGE_SIZE = 18;
 
 function loadSet(key: string) {
   try {
-    const raw = localStorage.getItem(key);
+    // Fallback to the key from before the rename, so saved and hidden jobs carry over.
+    const raw = localStorage.getItem(key) ?? localStorage.getItem(key.replace(/^fletch_/, "salvo_"));
     return new Set<string>(raw ? JSON.parse(raw) : []);
   } catch {
     return new Set<string>();
@@ -40,7 +42,7 @@ export default function JobsPage() {
   const { addToast } = useToast();
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const [jobs, setJobs] = useState<SalvoJob[]>([]);
+  const [jobs, setJobs] = useState<FletchJob[]>([]);
   const [total, setTotal] = useState(0);
   const [facets, setFacets] = useState<JobSearchResult["facets"]>({ sources: [], histogram: new Array(20).fill(0), hiddenCount: 0 });
   const [reloadKey, setReloadKey] = useState(0);
@@ -57,10 +59,11 @@ export default function JobsPage() {
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
 
-  const [previewJob, setPreviewJob] = useState<SalvoJob | null>(null);
-  const [tailorJob, setTailorJob] = useState<SalvoJob | null>(null);
-  const [applyJob, setApplyJob] = useState<SalvoJob | null>(null);
+  const [previewJob, setPreviewJob] = useState<FletchJob | null>(null);
+  const [tailorJob, setTailorJob] = useState<FletchJob | null>(null);
+  const [applyJob, setApplyJob] = useState<FletchJob | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
+  const [autoApplyOpen, setAutoApplyOpen] = useState(false);
   const focusUrl = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -97,7 +100,7 @@ export default function JobsPage() {
     let stale = false;
     const t = setTimeout(async () => {
       try {
-        const data = await salvoClient.searchJobs({
+        const data = await fletchClient.searchJobs({
           ...filters,
           sort: sortBy,
           page,
@@ -111,7 +114,7 @@ export default function JobsPage() {
         setFacets(data.facets);
         setScannedAt(data.scannedAt || null);
       } catch (err) {
-        if (!stale && !(err instanceof SalvoApiError && err.isOffline)) {
+        if (!stale && !(err instanceof FletchApiError && err.isOffline)) {
           addToast({ type: "error", title: "Couldn't load jobs", message: err instanceof Error ? err.message : String(err) });
         }
       } finally {
@@ -137,7 +140,7 @@ export default function JobsPage() {
     const url = focusUrl.current;
     if (!url) return;
     focusUrl.current = null;
-    salvoClient.getJob(url).then((d) => d?.job && setPreviewJob(d.job)).catch(() => {});
+    fletchClient.getJob(url).then((d) => d?.job && setPreviewJob(d.job)).catch(() => {});
   }, []);
 
   const updateFilters = (next: Partial<Filters>) => {
@@ -150,7 +153,7 @@ export default function JobsPage() {
   };
 
   const toggleSave = useCallback(
-    (job: SalvoJob) => {
+    (job: FletchJob) => {
       setSaved((prev) => {
         const next = new Set(prev);
         if (next.has(job.url)) {
@@ -168,7 +171,7 @@ export default function JobsPage() {
   );
 
   const toggleHidden = useCallback(
-    (job: SalvoJob) => {
+    (job: FletchJob) => {
       setHidden((prev) => {
         const next = new Set(prev);
         if (next.has(job.url)) {
@@ -184,7 +187,7 @@ export default function JobsPage() {
     [addToast]
   );
 
-  const openApply = (job: SalvoJob) => setApplyJob(job);
+  const openApply = (job: FletchJob) => setApplyJob(job);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageJobs = jobs;
@@ -233,7 +236,7 @@ export default function JobsPage() {
   );
 
   return (
-    <SalvoConnectionGuard>
+    <FletchConnectionGuard>
       <div className="max-w-[1400px] mx-auto grid lg:grid-cols-[300px_minmax(0,1fr)] gap-6 items-start">
         <aside className="hidden rounded-[20px] border bg-white p-5 lg:block sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto" aria-label="Filters">
           {rail}
@@ -278,6 +281,10 @@ export default function JobsPage() {
               aria-label="Refresh the feed"
             >
               <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} aria-hidden />
+            </button>
+
+            <button type="button" onClick={() => setAutoApplyOpen(true)} className="btn-line min-h-[44px]">
+              Auto-apply
             </button>
 
             <button type="button" onClick={() => setScanOpen(true)} className="btn-ink min-h-[44px]">
@@ -430,12 +437,13 @@ export default function JobsPage() {
           fetchJobs(true);
         }}
       />
+      <AutoApplyModal isOpen={autoApplyOpen} onClose={() => setAutoApplyOpen(false)} />
       <TailorModal job={tailorJob} isOpen={!!tailorJob} onClose={() => setTailorJob(null)} />
       <ApplyModal
         job={applyJob}
         isOpen={!!applyJob}
         onClose={() => setApplyJob(null)}
       />
-    </SalvoConnectionGuard>
+    </FletchConnectionGuard>
   );
 }

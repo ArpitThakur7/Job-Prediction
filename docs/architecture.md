@@ -1,4 +1,4 @@
-# 🏗️ System Architecture: Salvo & Job Prediction 3D Platform
+# 🏗️ System Architecture: Fletch & Job Prediction 3D Platform
 
 This document describes the high-level architecture of the integrated platform, detailing the local companion runtime model, data flow, scoring pipeline, and security boundaries.
 
@@ -6,7 +6,7 @@ This document describes the high-level architecture of the integrated platform, 
 
 ## 1. High-Level Architecture Overview
 
-The platform unites a rule-based candidate matching API (Python FastAPI, MongoDB, Redis; no ML model) with **Salvo** (Zero-Auth Job Discovery, Fit-Scoring, Truth-Bounded Resume Tailoring & Form Pre-filler) and a Next.js 16 3D WebGL user interface.
+The platform unites a rule-based candidate matching API (Python FastAPI, MongoDB, Redis; no ML model) with **Fletch** (Zero-Auth Job Discovery, Fit-Scoring, Truth-Bounded Resume Tailoring & Form Pre-filler) and a Next.js 16 3D WebGL user interface.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
@@ -19,7 +19,7 @@ The platform unites a rule-based candidate matching API (Python FastAPI, MongoDB
                │ HTTP / SSE                        │ HTTP / REST
                ▼                                   ▼
 ┌──────────────────────────────┐    ┌────────────────────────────────────┐
-│      Salvo Engine (Node)     │    │      FastAPI Backend (Python)      │
+│      Fletch Engine (Node)     │    │      FastAPI Backend (Python)      │
 │         Port 4173            │    │             Port 8000              │
 │                              │    │                                    │
 │ • Zero-Auth Discovery Engine │    │ • Rule-based Fit Score (0–100)     │

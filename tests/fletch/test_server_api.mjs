@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 // The server runs against a throwaway engine root, so tests never touch the real config/ or data/.
 const ENGINE = fileURLToPath(new URL('../../engine/', import.meta.url));
-const TMP = mkdtempSync(join(tmpdir(), 'salvo-server-'));
+const TMP = mkdtempSync(join(tmpdir(), 'fletch-server-'));
 mkdirSync(join(TMP, 'data/resume'), { recursive: true });
 cpSync(join(ENGINE, 'config'), join(TMP, 'config'), { recursive: true });
 cpSync(join(ENGINE, 'modes'), join(TMP, 'modes'), { recursive: true });
@@ -32,7 +32,7 @@ const backend = createServer((req, res) => {
   });
 });
 
-process.env.SALVO_ROOT = TMP;
+process.env.FLETCH_ROOT = TMP;
 process.env.ML_API_URL = `http://127.0.0.1:${BACKEND_PORT}`;
 const { server } = await import('../../engine/server.mjs');
 
@@ -68,7 +68,7 @@ test('GET /api/health returns online status and providers count', async () => {
   assert.equal(res.status, 200);
   const data = await res.json();
   assert.equal(data.status, 'online');
-  assert.equal(data.engine, 'salvo-core');
+  assert.equal(data.engine, 'fletch-core');
   assert.ok(data.providersCount >= 8);
 });
 

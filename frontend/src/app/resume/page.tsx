@@ -46,7 +46,7 @@ Relevant Coursework: Data Structures & Algorithms, Machine Learning, Distributed
 \\section*{EXPERIENCE & PROJECTS}
 \\vspace{4pt}
 
-\\textbf{Fletch \\& Salvo: Agentic Career Platform} \\hfill \\textit{Python, FastAPI, Next.js, XGBoost, Docker} \\\\
+\\textbf{Fletch \\& Fletch: Agentic Career Platform} \\hfill \\textit{Python, FastAPI, Next.js, XGBoost, Docker} \\\\
 \\textit{Lead Engineer \\& Architect} \\hfill \\textit{2025 -- Present}
 \\begin{itemize}[noitemsep,topsep=2pt,leftmargin=14pt]
     \\item Built an enterprise job-candidate matching platform achieving 99.2% accuracy and 0.9997 ROC-AUC on 120k records.
@@ -142,7 +142,7 @@ export default function OverleafResumeStudio() {
   const [selectedJobId, setSelectedJobId] = useState<string>("benchmark");
   const [rightPaneTab, setRightPaneTab] = useState<"canvas" | "ats">("canvas");
 
-  // Fetch live Salvo jobs for real-time targeting
+  // Fetch live Fletch jobs for real-time targeting
   useEffect(() => {
     fetch(`${apiBase}/jobs/?limit=50`)
       .then((r) => r.json())
@@ -508,12 +508,12 @@ export default function OverleafResumeStudio() {
             </div>
           </div>
 
-          {/* 3. Live Salvo Target Job Selector Dropdown */}
+          {/* 3. Live Fletch Target Job Selector Dropdown */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="flex flex-col gap-1 min-w-[260px]">
               <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
                 <span>Target Live Position:</span>
-                <span className="text-emerald-400">● 109 Live Salvo</span>
+                <span className="text-emerald-400">● 109 Live Fletch</span>
               </label>
               <select
                 value={selectedJobId}

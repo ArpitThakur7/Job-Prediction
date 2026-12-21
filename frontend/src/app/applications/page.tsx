@@ -3,9 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Download, FileText, LayoutGrid, List, NotebookPen, RefreshCw, Search, X } from "lucide-react";
-import { salvoClient, ApplicationRecord, SalvoApiError } from "@/lib/salvoClient";
+import { fletchClient, ApplicationRecord, FletchApiError } from "@/lib/fletchClient";
 import { bandBadgeStyle, bandFor } from "@/lib/jobScore";
-import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
+import FletchConnectionGuard from "@/components/fletch/FletchConnectionGuard";
 import { useToast } from "@/context/ToastContext";
 import { playPixelFx, PixelFxKind } from "@/components/fx/pixelFx";
 
@@ -53,11 +53,11 @@ export default function ApplicationsTrackerPage() {
 
   const fetchSheets = useCallback(
     () =>
-      salvoClient
+      fletchClient
         .getApplications()
         .then((data) => setSheets(data.sheets || {}))
         .catch((err) => {
-          if (!(err instanceof SalvoApiError && err.isOffline)) {
+          if (!(err instanceof FletchApiError && err.isOffline)) {
             addToast({ type: "error", title: "Couldn't load the tracker", message: (err as Error).message });
           }
         })
@@ -97,8 +97,8 @@ export default function ApplicationsTrackerPage() {
     const fx = FX_FOR[next];
     if (fx) requestAnimationFrame(() => playPixelFx(fx, document.querySelector(`[data-app="${CSS.escape(url)}"]`), false));
     try {
-      await salvoClient.patchApplication(url, "status", next, sheet);
-      if (stamp) await salvoClient.patchApplication(url, "appliedOn", stamp, sheet);
+      await fletchClient.patchApplication(url, "status", next, sheet);
+      if (stamp) await fletchClient.patchApplication(url, "appliedOn", stamp, sheet);
     } catch (err) {
       patchLocal(url, { status: before.status, appliedOn: before.appliedOn });
       addToast({ type: "error", title: "Couldn't move it", message: (err as Error).message });
@@ -112,7 +112,7 @@ export default function ApplicationsTrackerPage() {
     if ((before.notes || "") === notes) return;
     patchLocal(url, { notes });
     try {
-      await salvoClient.patchApplication(url, "notes", notes, sheet);
+      await fletchClient.patchApplication(url, "notes", notes, sheet);
     } catch (err) {
       patchLocal(url, { notes: before.notes });
       addToast({ type: "error", title: "Couldn't save the note", message: (err as Error).message });
@@ -123,7 +123,7 @@ export default function ApplicationsTrackerPage() {
   const sheetNames = Object.keys(sheets);
 
   return (
-    <SalvoConnectionGuard>
+    <FletchConnectionGuard>
       <div className="max-w-[1400px] mx-auto space-y-8 pb-10">
         {/* Pipeline: each stage is a count and a filter */}
         <section aria-label="Pipeline" className="border-y" style={{ borderColor: "var(--rule)" }}>
@@ -181,10 +181,10 @@ export default function ApplicationsTrackerPage() {
             <button onClick={refresh} className="btn-line !py-2 !px-3 text-sm" disabled={loading}>
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden /> Refresh
             </button>
-            <a href={salvoClient.getExportUrl("xlsx")} download="applications.xlsx" className="btn-ink !py-2 !px-3 text-sm">
+            <a href={fletchClient.getExportUrl("xlsx")} download="applications.xlsx" className="btn-ink !py-2 !px-3 text-sm">
               <Download size={14} aria-hidden /> Excel
             </a>
-            <a href={salvoClient.getExportUrl("csv")} download="applications.csv" className="btn-line !py-2 !px-3 text-sm">
+            <a href={fletchClient.getExportUrl("csv")} download="applications.csv" className="btn-line !py-2 !px-3 text-sm">
               CSV
             </a>
           </div>
@@ -220,7 +220,7 @@ export default function ApplicationsTrackerPage() {
           <ListView apps={shown} {...cardProps} />
         )}
       </div>
-    </SalvoConnectionGuard>
+    </FletchConnectionGuard>
   );
 }
 

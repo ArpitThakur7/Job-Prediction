@@ -37,7 +37,7 @@ Fletch finds open jobs (mostly India), scores how well the user fits each one, t
 - **Single user (owner's answer).** Fletch is for one person: one master resume, one set of scores, one review cache. Only a signed-in user may replace the master resume; guest uploads can be parsed and previewed but never overwrite it.
 
 - Next.js 16 in `frontend/` has breaking changes vs. older versions: read `frontend/node_modules/next/dist/docs/` before writing Next code (per `frontend/AGENTS.md`).
-- Stack stays: Next.js + Tailwind 4 + Three.js/R3F/drei (frontend), Node engine "Salvo" in `engine/` (scanning, jobs, tracker, tailoring), FastAPI backend in `backend/` (auth, resume upload/parse, analyzer, coach).
+- Stack stays: Next.js + Tailwind 4 + Three.js/R3F/drei (frontend), Node engine "Fletch" in `engine/` (scanning, jobs, tracker, tailoring), FastAPI backend in `backend/` (auth, resume upload/parse, analyzer, coach).
 - Magic UI is set up via `frontend/components.json` (registry `@magicui`), Motion (`motion`) is installed, PixelFX lives in `frontend/src/lib/pixelfx/`.
 - AI provider for review: whichever the engine already uses for tailoring (`engine/lib/claude.mjs` or `gemini.mjs`, chosen by which API key is set). Gemini free tier allows about 20 requests a day, so AI calls must be on demand and cached, never per scan.
 - Accessibility: WCAG 2.1 AA, reduced motion respected, keyboard reachable 3D content (via the list beside it).
@@ -121,7 +121,7 @@ As `landing-city-v2.html`: nav; hero "Walk the city of jobs" with live city, map
 
 ### 8. Pages to restyle and test
 
-`/`, `/jobs`, `/jobs/[id]`, `/jobs/detail`, `/applications`, `/resume`, `/analyzer`, `/parser`, `/coach`, `/account`, `/settings`, `/settings/salvo`, `/job-board`. Each gets: restyle, the skill passes below, and a browser test of its main actions with the engine and backend running.
+`/`, `/jobs`, `/jobs/[id]`, `/jobs/detail`, `/applications`, `/resume`, `/analyzer`, `/parser`, `/coach`, `/account`, `/settings`, `/settings/fletch`, `/job-board`. Each gets: restyle, the skill passes below, and a browser test of its main actions with the engine and backend running.
 
 ### 9. Quality passes per page
 

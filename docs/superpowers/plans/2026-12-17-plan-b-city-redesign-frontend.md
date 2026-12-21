@@ -4,7 +4,7 @@
 
 **Goal:** Restyle the whole frontend in the "city of jobs" design, build the city landing page and dashboard, show the new fit score, AI review and resume-based tailoring from Plan A, and leave every page working.
 
-**Architecture:** Next.js 16 app in `frontend/`. Design tokens live in `src/app/globals.css` (Tailwind 4 `@theme`). One city component (`src/components/city/JobCity.tsx`, React Three Fiber) serves the landing hero and the dashboard. Score display goes through `src/lib/jobScore.ts`. API calls go through `src/lib/salvoClient.ts` (engine) and the existing backend fetches.
+**Architecture:** Next.js 16 app in `frontend/`. Design tokens live in `src/app/globals.css` (Tailwind 4 `@theme`). One city component (`src/components/city/JobCity.tsx`, React Three Fiber) serves the landing hero and the dashboard. Score display goes through `src/lib/jobScore.ts`. API calls go through `src/lib/fletchClient.ts` (engine) and the existing backend fetches.
 
 **Tech Stack:** Next.js 16, React 19, Tailwind 4, three + @react-three/fiber + drei, `motion`, Magic UI (shadcn registry `@magicui`), PixelFX (`src/lib/pixelfx/`).
 
@@ -29,7 +29,7 @@
 1. **Very long company or role names** (e.g. 80-character titles): city hover tag, tallest-towers list, job rows and tracker cards truncate with ellipsis and keep the full text in `title`/accessible name; nothing overflows → break-ui check in Tasks 4, 6, 7.
 2. **Zero jobs or no resume**: landing shows the labelled demo city and "Upload your resume to build your city"; dashboard shows an empty city ground with one call to action; job feed shows an empty state that starts a scan → checks in Tasks 4, 5, 6.
 3. **Hundreds of jobs**: the city shows the top 36 by score only; the feed list stays scrollable without frame drops → check in Tasks 3 and 6.
-4. **Engine or backend offline**: `SalvoConnectionGuard` message in the new style; jobs with `scoreSource: "basic"` show "Basic score, backend offline"; AI review shows the `NO_AI_KEY`/`RESUME_MISSING` message with a link → checks in Tasks 6 and 7.
+4. **Engine or backend offline**: `FletchConnectionGuard` message in the new style; jobs with `scoreSource: "basic"` show "Basic score, backend offline"; AI review shows the `NO_AI_KEY`/`RESUME_MISSING` message with a link → checks in Tasks 6 and 7.
 5. **Reduced motion and phone width (375 px)**: city renders a still frame, marquee is static and wraps, layout has no horizontal scroll → check in every page task via `resize_window` mobile + emulated reduced motion.
 
 ---
@@ -42,7 +42,7 @@
 - Create: `E:\Projects\JOB_PREDICTION\.claude\launch.json` with three configs: `frontend` (`npm run dev` in `frontend`, port 3000), `engine` (`npm start` in `engine`, its port from `engine/server.mjs`), `backend` (`python -m uvicorn backend.main:app --port 8000` from repo root)
 
 **Interfaces:**
-- Produces (`src/lib/jobScore.ts`): `jobScore(job: SalvoJob): number` (reads `combinedScore`, else `score/5*100`); `type Band = "strong" | "good" | "fair" | "below"`; `bandFor(score: number): Band`; `bandLabel(b: Band): string`; `bandColor(b: Band): string` (CSS var); `bandHex(b: Band): string` (for WebGL); `bandTextColor(b: Band): string` (strong → `#2F5BE0`, others ink). Remove `fitColor`, `fitHex`, `fitLabel` and update their callers.
+- Produces (`src/lib/jobScore.ts`): `jobScore(job: FletchJob): number` (reads `combinedScore`, else `score/5*100`); `type Band = "strong" | "good" | "fair" | "below"`; `bandFor(score: number): Band`; `bandLabel(b: Band): string`; `bandColor(b: Band): string` (CSS var); `bandHex(b: Band): string` (for WebGL); `bandTextColor(b: Band): string` (strong → `#2F5BE0`, others ink). Remove `fitColor`, `fitHex`, `fitLabel` and update their callers.
 - Produces (CSS vars): `--page --ink --muted --rule --panel --band-strong --band-strong-text --band-good --band-fair --band-below --ease-out`; Tailwind theme colours `page, ink, muted, rule, panel, strong, good, fair, below`; font families `display`, `sans`.
 
 - [ ] **Step 1:** Grep callers of `fitColor|fitHex|fitLabel|theme|ThemeSwitcher|--paper|--signal|--fit-` and list them.
@@ -93,7 +93,7 @@
 - Create: `src/app/_home/Landing.tsx`, `src/components/ui/marquee.tsx` (via `npx shadcn@latest add @magicui/marquee`)
 
 **Interfaces:**
-- Consumes: `JobCity`, `TallestList` (Task 3); `salvoClient.getJobs` (top jobs by `combinedScore`); Magic UI `Marquee`.
+- Consumes: `JobCity`, `TallestList` (Task 3); `fletchClient.getJobs` (top jobs by `combinedScore`); Magic UI `Marquee`.
 
 - [ ] **Step 1: Implement** the sections and copy exactly as the mockup: nav; hero `h1` "Walk the city of jobs", lead paragraph, "Upload resume" (→ `/analyzer`) and "See live jobs" (→ `/jobs`); map key (4 bands); "Tallest towers today"; "Just scanned" marquee with Pause/Play button (`aria-pressed`), pauses on hover/focus, static under reduced motion; "From resume to a tailored application in three stops" route; "Where to go next" directory (six links to existing routes); closing panel "Upload once, and your city keeps growing"; footer. No jobs or engine offline → `demo` city with the mockup's 12 sample jobs and the inset replaced by "Upload your resume to build your city" + button.
 - [ ] **Step 2: Quality passes:** run unslop on the page copy, frontend-design and emil-design-eng review, design:accessibility-review, animation-performance, fix-layout-shift (poster has fixed size; fonts via next/font); fix findings.
@@ -106,10 +106,10 @@
 
 **Files:**
 - Create: `src/app/_home/Dashboard.tsx`
-- Modify: `src/components/salvo/SalvoDashboardWidget.tsx`, `src/components/salvo/PipelineFunnel.tsx` (restyle)
+- Modify: `src/components/fletch/FletchDashboardWidget.tsx`, `src/components/fletch/PipelineFunnel.tsx` (restyle)
 
 **Interfaces:**
-- Consumes: `JobCity variant="compact"` with the user's real top jobs; `salvoClient.getApplications`; `GET /api/rescore/status`.
+- Consumes: `JobCity variant="compact"` with the user's real top jobs; `fletchClient.getApplications`; `GET /api/rescore/status`.
 
 - [ ] **Step 1: Implement:** compact city (360 px tall) at top with `TallestList`; below it the existing dashboard stats/funnel restyled; a banner "Updating scores for your new resume (done/total)" while rescore `running`, polled every 2 s; empty state "Run your first scan" → scan modal.
 - [ ] **Step 2: Quality passes** as Task 4 Step 2 plus break-ui (0 jobs, 1 job, 500 jobs, 80-char names).
@@ -121,18 +121,18 @@
 ### Task 6: Job feed and job detail with score breakdown and AI review
 
 **Files:**
-- Modify: `src/app/jobs/page.tsx`, `src/app/jobs/[id]/JobDetailClient.tsx`, `src/app/jobs/detail/*`, `src/components/salvo/JobRowList.tsx`, `src/components/salvo/JobPreviewDrawer.tsx`, `src/components/salvo/FilterRail.tsx`, `src/components/salvo/ScanModal.tsx`, `src/lib/salvoClient.ts`
+- Modify: `src/app/jobs/page.tsx`, `src/app/jobs/[id]/JobDetailClient.tsx`, `src/app/jobs/detail/*`, `src/components/fletch/JobRowList.tsx`, `src/components/fletch/JobPreviewDrawer.tsx`, `src/components/fletch/FilterRail.tsx`, `src/components/fletch/ScanModal.tsx`, `src/lib/fletchClient.ts`
 - Create: `src/components/score/ScoreBreakdown.tsx`, `src/components/score/AiReview.tsx`
-- Delete if no longer used: `src/components/salvo/JobConstellation3D.tsx`, `JobCard3D.tsx`, `ScoreOrb3D.tsx`
+- Delete if no longer used: `src/components/fletch/JobConstellation3D.tsx`, `JobCard3D.tsx`, `ScoreOrb3D.tsx`
 
 **Interfaces:**
 - Consumes: Plan A contract (`combinedScore`, `scoreSource`, `scoreParts`, `matchedSkills`, `missingSkills`, review endpoints, `409 PROFILE_MISSING`).
 - Produces:
-  - `salvoClient.getReview(url): Promise<Review | null>` (404 `NO_REVIEW` → null); `salvoClient.requestReview(url): Promise<Review>` (throws `ApiError` with `code`); `salvoClient.getRescoreStatus()`; `type Review` mirroring Plan A Task 7.
+  - `fletchClient.getReview(url): Promise<Review | null>` (404 `NO_REVIEW` → null); `fletchClient.requestReview(url): Promise<Review>` (throws `ApiError` with `code`); `fletchClient.getRescoreStatus()`; `type Review` mirroring Plan A Task 7.
   - `<ScoreBreakdown score parts matchedSkills missingSkills source />` — six rows "Skills 32 of 40" etc. with a thin bar in the band colour; missing skills listed; `source === "basic"` → "Basic score, backend offline".
   - `<AiReview url ruleScore />` — loads cached review; otherwise a "Get AI review" button; shows verdict, score, fits, gaps; if |ai − rule| ≥ 20: "The AI review and the rule score disagree by N points"; error codes map to messages with links (`RESUME_MISSING` → Upload resume, `NO_AI_KEY` → Settings).
 
-- [ ] **Step 1: Implement**; scan start handles `PROFILE_MISSING` with a link to `/settings/salvo`; PixelFX burst when a job first shows ≥ 75 (remember seen urls in `localStorage`).
+- [ ] **Step 1: Implement**; scan start handles `PROFILE_MISSING` with a link to `/settings/fletch`; PixelFX burst when a job first shows ≥ 75 (remember seen urls in `localStorage`).
 - [ ] **Step 2: Quality passes** as Task 4 Step 2 plus break-ui on rows and detail.
 - [ ] **Step 3: Verify** with servers running: feed sorts by score; open a job → breakdown shows six parts; "Get AI review" works (or shows the right error without a key); backend stopped → rows show basic-score notice; screenshot.
 - [ ] **Step 4: Commit** `feat(frontend): job feed and detail show fit breakdown and AI review`.
@@ -142,7 +142,7 @@
 ### Task 7: Tailoring and tracker
 
 **Files:**
-- Modify: `src/components/salvo/TailorModal.tsx`, `src/components/salvo/ApplyModal.tsx`, `src/app/applications/page.tsx`, `src/components/fx/pixelFx.ts` (palette)
+- Modify: `src/components/fletch/TailorModal.tsx`, `src/components/fletch/ApplyModal.tsx`, `src/app/applications/page.tsx`, `src/components/fx/pixelFx.ts` (palette)
 
 **Interfaces:**
 - Consumes: tailor `409 RESUME_MISSING`, `meta.review`; `AiReview` presentation pieces from Task 6.
@@ -160,7 +160,7 @@
 - Modify: `src/app/analyzer/page.tsx`, `src/app/resume/page.tsx`, `src/app/parser/page.tsx`
 
 **Interfaces:**
-- Consumes: backend `GET /api/resume/{id}/markdown`; engine `PUT /api/resume` (`salvoClient.updateResume`); backend `fit_score`, `parts`, `quality_score`.
+- Consumes: backend `GET /api/resume/{id}/markdown`; engine `PUT /api/resume` (`fletchClient.updateResume`); backend `fit_score`, `parts`, `quality_score`.
 
 - [ ] **Step 1: Implement:**
   - Analyzer: after upload, signed in → "Use as my resume" button (if the engine resume is empty, apply automatically and say "Saved as your resume"); signed out → "Sign in to save this as your resume". Delete the 78–83% calibration (~L297) and every `mlPrediction`/`match_probability` display; show `ScoreBreakdown` from `fit_score`/`parts`; label ATS as "Resume quality".
@@ -175,10 +175,10 @@
 ### Task 9: Remaining pages and cleanup
 
 **Files:**
-- Modify: `src/app/coach/page.tsx`, `src/app/account/page.tsx`, `src/app/settings/page.tsx`, `src/app/settings/salvo/page.tsx`, `src/app/job-board/page.tsx`, `src/components/CandidateDetailModal.tsx`, `src/components/FormattedMarkdown.tsx`
-- Delete: `src/components/salvo/ScoringWeightsEditor.tsx` and its usage (weights no longer exist; keep the thresholds editor if present); every file in `src/components/3d/` and `src/components/fx/` with no remaining importer; then `npm uninstall` any of `vanta`, `lenis`, `gsap`, `@gsap/react`, `framer-motion` that have no remaining import (grep first)
+- Modify: `src/app/coach/page.tsx`, `src/app/account/page.tsx`, `src/app/settings/page.tsx`, `src/app/settings/fletch/page.tsx`, `src/app/job-board/page.tsx`, `src/components/CandidateDetailModal.tsx`, `src/components/FormattedMarkdown.tsx`
+- Delete: `src/components/fletch/ScoringWeightsEditor.tsx` and its usage (weights no longer exist; keep the thresholds editor if present); every file in `src/components/3d/` and `src/components/fx/` with no remaining importer; then `npm uninstall` any of `vanta`, `lenis`, `gsap`, `@gsap/react`, `framer-motion` that have no remaining import (grep first)
 
-- [ ] **Step 1: Implement** restyles; settings/salvo: when the engine reports no profile, show the preferences form first with "Set up your job preferences".
+- [ ] **Step 1: Implement** restyles; settings/fletch: when the engine reports no profile, show the preferences form first with "Set up your job preferences".
 - [ ] **Step 2: Quality passes** on each page.
 - [ ] **Step 3: Verify:** `npx tsc --noEmit`, `npx eslint src`, `npm run build` all succeed.
 - [ ] **Step 4: Commit** `feat(frontend): restyle remaining pages; remove unused 3D, effects and packages`.
@@ -187,7 +187,7 @@
 
 ### Task 10: Full browser test and fixes
 
-- [ ] **Step 1:** Start `backend`, `engine`, `frontend` from `launch.json`. For each route — `/` (signed out and in), `/jobs`, `/jobs/[id]`, `/jobs/detail`, `/applications`, `/resume`, `/analyzer`, `/parser`, `/coach`, `/account`, `/settings`, `/settings/salvo`, `/job-board` — load it, read console errors and failed network requests, and exercise its main actions: sign up/in/out, upload resume, use as resume, set preferences, run scan, filter/sort feed, open job, AI review, tailor, prep, tracker moves and notes, coach message, settings save.
+- [ ] **Step 1:** Start `backend`, `engine`, `frontend` from `launch.json`. For each route — `/` (signed out and in), `/jobs`, `/jobs/[id]`, `/jobs/detail`, `/applications`, `/resume`, `/analyzer`, `/parser`, `/coach`, `/account`, `/settings`, `/settings/fletch`, `/job-board` — load it, read console errors and failed network requests, and exercise its main actions: sign up/in/out, upload resume, use as resume, set preferences, run scan, filter/sort feed, open job, AI review, tailor, prep, tracker moves and notes, coach message, settings save.
 - [ ] **Step 2:** Record each failure in `docs/superpowers/plans/2026-12-17-test-log.md` (route, action, what happened, fix commit); fix each at its root cause.
 - [ ] **Step 3:** Repeat at 375 px and with reduced motion for `/`, `/jobs`, `/applications`.
 - [ ] **Step 4: Commit** `fix: issues found in the full browser test` (one commit per fix is fine).
