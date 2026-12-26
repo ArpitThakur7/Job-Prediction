@@ -2,7 +2,7 @@
 <div class="field-wrapper"><label for="first_name">First Name<span aria-hidden="true">*</span></label><input id="first_name" aria-label="First Name" aria-required="true" type="text"></div>
 <div class="field-wrapper"><label for="last_name">Last Name<span aria-hidden="true">*</span></label><input id="last_name" aria-label="Last Name" aria-required="true" type="text"></div>
 <div class="field-wrapper"><label for="email">Email<span aria-hidden="true">*</span></label><input id="email" aria-label="Email" aria-required="true" type="text"></div>
-<div class="field-wrapper"><div role="group" aria-labelledby="upload-label-resume"><div id="upload-label-resume" class="label upload-label">Resume/CV<span>*</span></div><button type="button" onclick="document.getElementById('resume').click()">Attach</button><input id="resume" type="file" style="opacity:0"></div></div>
+<div class="field-wrapper"><div role="group" aria-labelledby="upload-label-resume"><div id="upload-label-resume" class="label upload-label">Resume/CV<span>*</span></div><button type="button">Attach</button><input id="resume" type="file" style="opacity:0"></div></div>
 <div class="field-wrapper"><label for="question_1">How did you hear about us?<span>*</span></label><input id="question_1" aria-label="How did you hear about us?" aria-required="true" type="text"></div>
 <div class="field-wrapper"><div class="select"><label id="question_2-label" for="question_2" class="label select__label">Do you need sponsorship?<span>*</span></label><div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div><input class="select__input" id="question_2" role="combobox" aria-labelledby="question_2-label" aria-required="true" type="text"></div></div></div></div>
 </form>
@@ -15,6 +15,11 @@ const open = () => { close(); const m = document.createElement('div'); m.setAttr
     o.onclick = () => { control.querySelector('.select__placeholder, .select__single-value').outerHTML = '<div class="select__single-value">' + t + '</div>'; input.value = ''; close(); }; m.append(o); }
   control.parentElement.append(m); };
 input.addEventListener('input', open); input.addEventListener('click', open);
-// Attaching a file clears the text fields, as the live form does.
-document.getElementById('resume').addEventListener('change', () => document.querySelectorAll('input[type=text]').forEach((i) => { i.value = ''; }));
+// As on the live form: a file is accepted only once the signed upload slot has loaded, attaching clears
+// the text fields, and an accepted file's name replaces the file input. `?noslot` never gets a slot.
+let slot = false;
+if (!location.search) setTimeout(() => { const i = new Image(); i.onload = i.onerror = () => { slot = true; }; i.src = 'uncacheable_attributes/presigned_fields'; }, 2500);
+const file = document.getElementById('resume');
+file.addEventListener('change', () => { document.querySelectorAll('input[type=text]').forEach((i) => { i.value = ''; });
+  if (slot) file.outerHTML = '<p>' + file.files[0].name + '</p>'; else file.after('Cannot read properties of undefined'); });
 </script>

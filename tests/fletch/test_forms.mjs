@@ -19,9 +19,9 @@ test.after(() => browser?.close());
 const PDF = join(mkdtempSync(join(tmpdir(), 'fletch-form-')), 'resume.pdf');
 writeFileSync(PDF, '%PDF-1.4');
 const args = { profile: { identity: { name: 'Asha Rao', email: 'asha@example.com', phone: '+91 90000 00000', linkedin: 'linkedin.com/in/asha' } }, resumePath: PDF };
-const open = async (site) => {
+const open = async (site, query = '') => {
   const page = await browser.newPage();
-  await page.goto(new URL(`../fixtures/forms/${site}.html`, import.meta.url).href);
+  await page.goto(new URL(`../fixtures/forms/${site}.html${query}`, import.meta.url).href);
   return page;
 };
 const answer = (questions, label, value) => ({ question: questions.find((q) => q.label === label), answer: value });
@@ -101,5 +101,13 @@ browserTest('Greenhouse: text and dropdown answers survive the resume upload', a
   assert.deepEqual(r.missed, []);
   assert.equal(await page.locator('.select__single-value').innerText(), 'No');
   assert.deepEqual(await emptyFields(page), []);
+  assert.equal(await page.locator('#first_name').inputValue(), 'Asha');
+});
+
+browserTest('Greenhouse: a resume the page refused is reported as missing, not filled', async () => {
+  const page = await open('greenhouse', '?noslot');
+  const { filled, needsReview } = await greenhouse.fill(page, args);
+  assert.ok(!filled.includes('Resume'), String(filled));
+  assert.ok(needsReview.includes('Resume/CV'), String(needsReview));
   assert.equal(await page.locator('#first_name').inputValue(), 'Asha');
 });
