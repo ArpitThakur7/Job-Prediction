@@ -1,5 +1,7 @@
 # Click-to-Apply Pipeline Implementation Plan
 
+> **Status, 2026-12-26: Tasks 1 to 7 are built on `feat/click-to-apply`.** Still open: Task 0's sign-in checks and Task 8 (real runs with Claude and Antigravity, and a real submission), plus the hidden-instruction check with an agent. Changes from the plan: every multiple-choice question goes to the user, not only ones that match a word list; answers about one company are not saved; skipped jobs stay skipped; test pages are small copies of the forms' markup; "My resume as it is" uses no AI.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** You ask Claude Code or Antigravity to "prepare my applications", then only click: pick an answer where one is needed, check the filled form, press Submit.
