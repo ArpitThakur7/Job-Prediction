@@ -5,29 +5,39 @@ import { X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { fletchClient, FletchApiError, AutopilotItem, AutopilotRun, AutopilotSettings } from "@/lib/fletchClient";
 import ContactsList from "./ContactsList";
+import FormQuestion from "./FormQuestion";
 
 interface AutoApplyModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-type Preview = Awaited<ReturnType<typeof fletchClient.previewAutopilot>>["jobs"];
+type Preview = Awaited<ReturnType<typeof fletchClient.previewAutopilot>>;
 
 const STATE_LABEL: Record<AutopilotItem["state"], string> = {
   queued: "Waiting",
   tailoring: "Writing resume",
+  writing: "Waiting for a draft",
+  answers: "Needs your answer",
   opening: "Filling the form",
   ready: "Ready: check and submit",
   applied: "Applied",
   failed: "Couldn't prepare",
+  skipped: "Skipped",
 };
+
+// What needs the user comes first.
+const ORDER: AutopilotItem["state"][] = ["answers", "ready", "opening", "tailoring", "queued", "writing", "failed", "applied", "skipped"];
+const SKIP_REASON = { closed: "Closed", "below-score": "Scored lower on the full post", experience: "Asks for experience" };
+const AGENT_PROMPT = "prepare my applications";
 
 const errorText = (e: unknown) =>
   e instanceof FletchApiError && e.isOffline ? "The job engine isn't running. Start it, then try again." : e instanceof Error ? e.message : String(e);
 
 /**
  * Prepares applications for your best-fit jobs: a resume for each, the form filled in its own
- * browser tab. You check each tab and click Submit yourself. Nothing is sent for you.
+ * browser tab. Questions only you can answer are asked here first. You check each tab and click
+ * Submit yourself. Nothing is sent for you.
  */
 export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose }) => {
   const reduce = useReducedMotion();
@@ -37,6 +47,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
   const [showRun, setShowRun] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -46,13 +57,13 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
         setSettings(s.settings);
         setRun(r);
         setShowRun(r.items.length > 0);
-        setPreview(p.jobs);
+        setPreview(p);
       })
       .catch((e) => setError(errorText(e)));
   }, [isOpen]);
 
   // Poll while preparing, and while tabs wait for a submit, so "Applied" shows up on its own.
-  const waiting = !!run && (run.running || run.items.some((i) => i.state === "ready"));
+  const waiting = !!run && (run.running || run.items.some((i) => ["writing", "answers", "ready"].includes(i.state)));
   useEffect(() => {
     if (!isOpen || !showRun || !waiting) return;
     const t = setInterval(() => fletchClient.getAutopilotStatus().then(setRun).catch(() => {}), 2000);
@@ -69,7 +80,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
     saveTimer.current = setTimeout(async () => {
       try {
         await fletchClient.saveAutopilotSettings(next);
-        setPreview((await fletchClient.previewAutopilot()).jobs);
+        setPreview(await fletchClient.previewAutopilot());
       } catch (e) {
         setError(errorText(e));
       }
@@ -98,6 +109,19 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
       setError(errorText(e));
     }
   };
+
+  /** Runs an action that returns the new run, and shows its error if it fails. */
+  const act = async (action: Promise<AutopilotRun>) => {
+    try {
+      setRun(await action);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const items = run ? [...run.items].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state)) : [];
+  const count = (state: AutopilotItem["state"]) => items.filter((i) => i.state === state).length;
 
   const close = () => {
     setError(null);
@@ -164,7 +188,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
                   <span>
                     A new resume for each job
                     <span className="block text-[14px]" style={{ color: "var(--muted)" }}>
-                      Rewritten from your resume to fit each post. Needs an AI key in engine/.env.
+                      Rewritten from your resume to fit each post, with a cover letter and drafts for the form&apos;s questions.
                     </span>
                   </span>
                 </label>
@@ -173,13 +197,47 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
                   <span>
                     My resume as it is
                     <span className="block text-[14px]" style={{ color: "var(--muted)" }}>
-                      Uploads engine/data/resume/resume.pdf to every job.
+                      Uploads engine/data/resume/resume.pdf, or the closest CV in your Job Hunt folder. No AI needed.
                     </span>
                   </span>
                 </label>
               </fieldset>
 
+              {settings.resumeMode === "tailored" && (
+                <fieldset className="m-0 space-y-2 border-0 p-0">
+                  <legend className="mb-1 font-semibold">Who writes them</legend>
+                  <label className="flex min-h-[36px] items-center gap-2">
+                    <input type="radio" name="writer" checked={settings.writer === "agent"} onChange={() => update({ writer: "agent" })} />
+                    Claude Code or Antigravity
+                  </label>
+                  <label className="flex min-h-[36px] items-center gap-2">
+                    <input type="radio" name="writer" checked={settings.writer === "api"} onChange={() => update({ writer: "api" })} />
+                    An AI key in engine/.env
+                  </label>
+                </fieldset>
+              )}
+
+              <label className="flex flex-col gap-1 font-semibold">
+                Where you can work
+                <input
+                  type="text"
+                  placeholder="India, remote"
+                  aria-describedby="autoapply-places"
+                  defaultValue={settings.locations.join(", ")}
+                  onChange={(e) => update({ locations: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
+                  className={`${field} font-normal`}
+                  style={fieldStyle}
+                />
+                <span id="autoapply-places" className="text-[14px] font-normal" style={{ color: "var(--muted)" }}>
+                  Comma separated. Empty means anywhere. &ldquo;Remote&rdquo; leaves out remote jobs tied to another country.
+                </span>
+              </label>
+
               <div className="space-y-2">
+                <label className="flex min-h-[36px] items-center gap-2">
+                  <input type="checkbox" checked={settings.entryLevelOnly} onChange={(e) => update({ entryLevelOnly: e.target.checked })} />
+                  Only entry-level jobs (under 2 years of experience)
+                </label>
                 <label className="flex min-h-[36px] items-center gap-2">
                   <input type="checkbox" checked={settings.attachCoverLetter} disabled={settings.resumeMode === "master"} onChange={(e) => update({ attachCoverLetter: e.target.checked })} />
                   Attach a cover letter written for each job
@@ -208,11 +266,16 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
 
               <section className="space-y-2">
                 <h3 className="m-0 font-sans text-[16px] font-semibold">
-                  {preview === null ? "Checking your jobs" : preview.length ? `${preview.length} ${preview.length === 1 ? "job" : "jobs"} will be prepared` : "No jobs match these settings"}
+                  {preview === null ? "Checking your jobs" : preview.jobs.length ? `${preview.jobs.length} ${preview.jobs.length === 1 ? "job matches" : "jobs match"}` : "No jobs match these settings"}
                 </h3>
-                {!!preview?.length && (
+                {preview && !preview.jobs.length && preview.best && (
+                  <p className="m-0 text-[15px]">
+                    The best one left scores {preview.best.score}: {preview.best.title} at {preview.best.company}. Lower the score to include it.
+                  </p>
+                )}
+                {!!preview?.jobs.length && (
                   <ul className="m-0 list-none space-y-1 p-0 text-[15px]">
-                    {preview.map((j) => (
+                    {preview.jobs.map((j) => (
                       <li key={j.url} className="flex gap-3">
                         <span className="w-9 shrink-0 font-semibold tabular-nums">{j.score}</span>
                         <span className="min-w-0 truncate">
@@ -224,8 +287,8 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
                 )}
               </section>
 
-              <button type="button" onClick={start} disabled={starting || !preview?.length} className="btn-ink min-h-[48px] w-full justify-center disabled:opacity-50">
-                {starting ? "Starting" : `Prepare ${preview?.length || 0} ${preview?.length === 1 ? "application" : "applications"}`}
+              <button type="button" onClick={start} disabled={starting || !preview?.jobs.length} className="btn-ink min-h-[48px] w-full justify-center disabled:opacity-50">
+                {starting ? "Starting" : `Prepare ${preview?.jobs.length || 0} ${preview?.jobs.length === 1 ? "application" : "applications"}`}
               </button>
             </>
           )}
@@ -233,16 +296,43 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
           {showRun && run && (
             <>
               <p className="m-0" aria-live="polite">
-                {run.running
-                  ? `Preparing ${run.items.filter((i) => i.state !== "queued").length} of ${run.items.length}. Tabs open in a browser window as each one is ready.`
-                  : run.items.length && run.items.every((i) => i.state === "failed")
-                    ? "None could be prepared. The reason is under each job."
-                    : run.items.length
-                    ? "Done. Check each tab, answer what's left, then click Submit there. Applied jobs are recorded on their own."
-                    : "No new jobs matched your settings."}
+                {run.selecting
+                  ? "Reading the full job posts. This can take a few minutes."
+                  : run.error
+                    ? `Couldn't choose jobs: ${run.error}`
+                    : !items.length
+                      ? "No new jobs matched your settings."
+                      : count("answers")
+                        ? `${count("answers")} ${count("answers") === 1 ? "job needs" : "jobs need"} your answer.`
+                        : count("ready")
+                          ? "Check each open tab, finish what's left, then click Submit there. Applied jobs are recorded on their own."
+                          : run.running
+                            ? "Preparing. A tab opens as each form is filled."
+                            : count("writing")
+                              ? "Waiting for drafts."
+                              : "Nothing left to do here."}
               </p>
+
+              {!!count("writing") && (
+                <div className="rounded-xl p-4" style={{ background: "var(--page)" }}>
+                  <p className="m-0">
+                    {count("writing")} {count("writing") === 1 ? "job is" : "jobs are"} waiting to be written. Double-click <b>apply.bat</b> in the project folder to use Claude Code, or open the folder in Antigravity and type:
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <code className="rounded-lg bg-white px-3 py-2">{AGENT_PROMPT}</code>
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard.writeText(AGENT_PROMPT).then(() => setCopied(true), () => setError("Couldn't copy. Select the text instead."))}
+                      className="btn-line min-h-[44px]"
+                    >
+                      {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <ul className="m-0 list-none space-y-3 p-0">
-                {run.items.map((item) => (
+                {items.map((item) => (
                   <li key={item.url} className="rounded-xl border p-4" style={{ borderColor: "var(--rule)" }}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -259,11 +349,37 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
                       </span>
                     </div>
                     {item.error && <p className="m-0 mt-2 text-[14px]" style={{ color: "#D92D20" }}>{item.error}</p>}
+                    {item.state === "answers" && !!item.ask?.length && (
+                      <div className="mt-3 space-y-5">
+                        {item.ask.map((ask) => (
+                          <FormQuestion key={ask.question.id} ask={ask} onAnswer={(value) => act(fletchClient.answerAutopilot(item.url, ask.question.id, value))} />
+                        ))}
+                        <p className="m-0 text-[14px]" style={{ color: "var(--muted)" }}>
+                          Your answers are saved for the next form that asks the same thing.
+                        </p>
+                      </div>
+                    )}
                     {!!item.filled?.length && (
                       <p className="m-0 mt-2 text-[14px]">Filled: {item.filled.join(", ")}</p>
                     )}
                     {!!item.needsReview?.length && (
                       <p className="m-0 mt-1 text-[14px]">Answer yourself: {item.needsReview.slice(0, 6).join(", ")}{item.needsReview.length > 6 ? ` and ${item.needsReview.length - 6} more` : ""}</p>
+                    )}
+                    {item.state === "ready" && !!item.answers?.length && (
+                      <details className="mt-2">
+                        <summary className="min-h-[36px] cursor-pointer py-1.5 font-semibold">Read these answers before you submit</summary>
+                        <dl className="m-0 space-y-2 text-[14px]">
+                          {item.answers.map((a) => (
+                            <div key={a.label}>
+                              <dt className="font-semibold">
+                                {a.label}
+                                <span className="font-normal" style={{ color: "var(--muted)" }}> · {a.from === "draft" ? "written by AI" : a.from === "you" ? "your answer" : "from your profile"}</span>
+                              </dt>
+                              <dd className="m-0 whitespace-pre-wrap">{([] as string[]).concat(a.answer).join(", ")}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </details>
                     )}
                     {(item.state === "ready" || item.state === "applied") && (
                       <details className="mt-2">
@@ -271,14 +387,40 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
                         <ContactsList key={item.contacts ? "found" : "none"} jobUrl={item.url} initial={item.contacts} />
                       </details>
                     )}
-                    {item.state === "ready" && (
-                      <button type="button" onClick={() => markApplied(item.url)} className="btn-line mt-2 min-h-[40px]">
-                        I submitted it
-                      </button>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {item.state === "ready" && (
+                        <button type="button" onClick={() => markApplied(item.url)} className="btn-line mt-2 min-h-[44px]">
+                          I submitted it
+                        </button>
+                      )}
+                      {(item.state === "ready" || item.state === "failed") && (
+                        <button type="button" onClick={() => act(fletchClient.updateAutopilotJob("open", item.url))} className="btn-line mt-2 min-h-[44px]">
+                          {item.state === "ready" ? "Open the form again" : "Try again"}
+                        </button>
+                      )}
+                      {["answers", "writing", "failed"].includes(item.state) && (
+                        <button type="button" onClick={() => act(fletchClient.updateAutopilotJob("skip", item.url))} className="btn-line mt-2 min-h-[44px]">
+                          Skip this job
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
+              {!!run.skipped?.length && (
+                <details>
+                  <summary className="min-h-[36px] cursor-pointer py-1.5 font-semibold">
+                    {run.skipped.length} left out after reading the full post
+                  </summary>
+                  <ul className="m-0 list-none space-y-1 p-0 text-[14px]">
+                    {run.skipped.map((j) => (
+                      <li key={j.url}>
+                        {j.title} at {j.company}: {SKIP_REASON[j.reason]}{j.reason === "below-score" ? ` (${j.score})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {!run.running && (
                 <button type="button" onClick={() => setShowRun(false)} className="btn-line min-h-[44px]">
                   Change settings or run again

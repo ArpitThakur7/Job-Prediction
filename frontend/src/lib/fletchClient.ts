@@ -175,13 +175,31 @@ export interface AutopilotSettings {
   minScore: number;
   maxJobs: number;
   maxPerCompany: number;
-  /** tailored: a new resume written for each job. master: engine/data/resume/resume.pdf as it is. */
+  /** tailored: a new resume written for each job. master: the user's own PDF as it is. */
   resumeMode: "tailored" | "master";
   attachCoverLetter: boolean;
   knownAtsOnly: boolean;
   sources: string[];
   skipCompanies: string[];
   findContacts: boolean;
+  /** Where the user can work, e.g. ["India", "remote"]. Empty means anywhere. */
+  locations: string[];
+  entryLevelOnly: boolean;
+  /** agent: Claude Code or Antigravity, through engine/apply.mjs. api: a key in engine/.env. */
+  writer: "agent" | "api";
+}
+
+export interface FormQuestion {
+  id: string;
+  label: string;
+  type: "text" | "textarea" | "select" | "multi" | "file";
+  options: string[];
+  required: boolean;
+}
+
+export interface AutopilotAsk {
+  question: FormQuestion;
+  suggestion: string | string[] | null;
 }
 
 export interface CompanyContacts {
@@ -193,12 +211,23 @@ export interface CompanyContacts {
   foundAt: string;
 }
 
+export interface AutopilotPreviewJob {
+  url: string;
+  title: string;
+  company: string;
+  location: string;
+  source: string;
+  score: number;
+}
+
 export interface AutopilotItem {
   url: string;
   company: string;
   title: string;
   score: number;
-  state: "queued" | "tailoring" | "opening" | "ready" | "applied" | "failed";
+  state: "queued" | "tailoring" | "writing" | "answers" | "opening" | "ready" | "applied" | "failed" | "skipped";
+  ask?: AutopilotAsk[];
+  answers?: { label: string; answer: string | string[]; from: "you" | "draft" | "profile" }[];
   ats?: string;
   filled?: string[];
   needsReview?: string[];
@@ -208,6 +237,10 @@ export interface AutopilotItem {
 
 export interface AutopilotRun {
   running: boolean;
+  /** Still reading posts to choose from; items are not in yet. */
+  selecting: boolean;
+  error?: string;
+  skipped: { url: string; company: string; title: string; reason: "closed" | "below-score" | "experience"; score: number }[];
   startedAt: string | null;
   finishedAt: string | null;
   settings: AutopilotSettings | null;
@@ -484,7 +517,8 @@ export const fletchClient = {
     });
   },
 
-  async previewAutopilot(): Promise<{ jobs: { url: string; title: string; company: string; location: string; source: string; score: number }[] }> {
+  /** `best` is the top job left when none reaches the lowest fit score. */
+  async previewAutopilot(): Promise<{ jobs: AutopilotPreviewJob[]; best: AutopilotPreviewJob | null }> {
     return safeFetch("/api/autopilot/preview");
   },
 
@@ -499,6 +533,23 @@ export const fletchClient = {
 
   async getAutopilotStatus(): Promise<AutopilotRun> {
     return safeFetch("/api/autopilot/status");
+  },
+
+  /** `null` leaves the question for the user to answer in the form itself. */
+  async answerAutopilot(url: string, questionId: string, value: string | string[] | null): Promise<AutopilotRun> {
+    return safeFetch("/api/autopilot/answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, questionId, value }),
+    });
+  },
+
+  async updateAutopilotJob(action: "open" | "skip", url: string): Promise<AutopilotRun> {
+    return safeFetch(`/api/autopilot/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
   },
 
   async markAutopilotApplied(url: string) {
