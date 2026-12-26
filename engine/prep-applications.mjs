@@ -22,23 +22,10 @@ import { chromium } from 'playwright';
 import ExcelJS from 'exceljs';
 import 'dotenv/config';
 import { ROOT, loadProfile } from './lib/config.mjs';
-import * as greenhouse from './lib/ats/greenhouse.mjs';
-import * as ashby from './lib/ats/ashby.mjs';
-import * as lever from './lib/ats/lever.mjs';
-import * as generic from './lib/ats/generic.mjs';
+import { detectAts } from './lib/ats/index.mjs';
 
 const GENERATED_DIR = join(ROOT, 'data/generated');
 const XLSX_PATH = join(ROOT, 'data/applications.xlsx');
-
-// Same detection patterns the discovery providers already use for these
-// three ATS platforms — a posting's host is enough to know which form
-// software rendered it.
-function detectAts(url) {
-  if (/(^|\.)greenhouse\.io$/.test(new URL(url).hostname)) return { name: 'greenhouse', handler: greenhouse };
-  if (/(^|\.)ashbyhq\.com$/.test(new URL(url).hostname)) return { name: 'ashby', handler: ashby };
-  if (/(^|\.)lever\.co$/.test(new URL(url).hostname)) return { name: 'lever', handler: lever };
-  return { name: 'unknown', handler: generic };
-}
 
 async function loadAppliedStatus() {
   const byUrl = new Map();
@@ -113,8 +100,8 @@ async function processJob(browser, job, rl) {
     return;
   }
 
-  const { name: atsName, handler } = detectAts(job.url);
-  const applyUrl = atsName === 'ashby' ? ashby.applicationUrl(job.url) : job.url;
+  const { name: atsName, handler } = detectAts(job);
+  const applyUrl = handler.applicationUrl ? handler.applicationUrl(job) : job.url;
 
   console.log(`\n${'='.repeat(70)}`);
   console.log(`${job.company} — ${job.title}  [${atsName}]`);

@@ -1,0 +1,20 @@
+<!doctype html><form id="application-form">
+<div class="field-wrapper"><label for="first_name">First Name<span aria-hidden="true">*</span></label><input id="first_name" aria-label="First Name" aria-required="true" type="text"></div>
+<div class="field-wrapper"><label for="last_name">Last Name<span aria-hidden="true">*</span></label><input id="last_name" aria-label="Last Name" aria-required="true" type="text"></div>
+<div class="field-wrapper"><label for="email">Email<span aria-hidden="true">*</span></label><input id="email" aria-label="Email" aria-required="true" type="text"></div>
+<div class="field-wrapper"><div role="group" aria-labelledby="upload-label-resume"><div id="upload-label-resume" class="label upload-label">Resume/CV<span>*</span></div><button type="button" onclick="document.getElementById('resume').click()">Attach</button><input id="resume" type="file" style="opacity:0"></div></div>
+<div class="field-wrapper"><label for="question_1">How did you hear about us?<span>*</span></label><input id="question_1" aria-label="How did you hear about us?" aria-required="true" type="text"></div>
+<div class="field-wrapper"><div class="select"><label id="question_2-label" for="question_2" class="label select__label">Do you need sponsorship?<span>*</span></label><div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div><input class="select__input" id="question_2" role="combobox" aria-labelledby="question_2-label" aria-required="true" type="text"></div></div></div></div>
+</form>
+<script>
+// Behaves like react-select: options exist only while the menu is open, and the pick replaces the placeholder.
+const input = document.getElementById('question_2'), control = input.closest('.select__control');
+const close = () => document.querySelector('[role=listbox]')?.remove();
+const open = () => { close(); const m = document.createElement('div'); m.setAttribute('role', 'listbox');
+  for (const t of ['Yes', 'No', 'Not sure']) if (t.toLowerCase().includes(input.value.toLowerCase())) { const o = document.createElement('div'); o.setAttribute('role', 'option'); o.textContent = t;
+    o.onclick = () => { control.querySelector('.select__placeholder, .select__single-value').outerHTML = '<div class="select__single-value">' + t + '</div>'; input.value = ''; close(); }; m.append(o); }
+  control.parentElement.append(m); };
+input.addEventListener('input', open); input.addEventListener('click', open);
+// Attaching a file clears the text fields, as the live form does.
+document.getElementById('resume').addEventListener('change', () => document.querySelectorAll('input[type=text]').forEach((i) => { i.value = ''; }));
+</script>
