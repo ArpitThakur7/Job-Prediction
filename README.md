@@ -204,8 +204,9 @@ The resume check's ATS number is a separate **resume quality** score (formatting
 3. If "Claude Code or Antigravity" writes for you, double-click `apply.bat` (Claude Code), or open this folder in
    Antigravity or another coding agent and type `prepare my applications`. The rules it follows are in `AGENTS.md`.
    With an AI key in `engine/.env`, or with your own PDF, skip this step.
-4. Answer what only you can: visa, pay, notice period, consent. Each answer is saved in `engine/config/answers.yaml`
-   and reused only for the same question.
+4. Answer what only you can: every multiple-choice question, and written ones about visa, pay, notice period and
+   the like. Drafts show as suggestions. Answers about you are saved in `engine/config/answers.yaml` and reused only
+   for the same question.
 5. Each form opens filled in its own tab. Read the answers, finish what's left, and click Submit yourself.
 
 For Naukri, LinkedIn, Indeed, Instahyre and Hirist, use the `/job-hunt` skill in a Claude Code session with Claude in

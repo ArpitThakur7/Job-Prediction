@@ -37,7 +37,7 @@ function readForm() {
     const inputs = [...block.querySelectorAll('input:not([type=hidden]), textarea, select')];
     if (!inputs.length) continue;
     // In this order: Lever wraps the whole block in a <label>, so the first match in the page is too much text.
-    const labelEl = ['.ashby-application-form-question-title', '.application-label .text', '.application-label', '.upload-label', 'label', 'legend'].map((sel) => block.querySelector(sel)).find(Boolean);
+    const labelEl = ['.ashby-application-form-question-title', '.application-label .text', '.application-label', '.upload-label', '.checkbox__description', 'label', 'legend'].map((sel) => block.querySelector(sel)).find(Boolean);
     const raw = clean(labelEl?.textContent);
     const label = raw.replace(/[\s*✱]+$/, '');
     if (!label) continue;
@@ -91,7 +91,7 @@ const choose = (controls, wanted, click) =>
 async function fillOne(page, { question, answer }) {
   const id = JSON.stringify(question.id);
   const block = page.locator(`[data-field-path=${id}]`);
-  const controls = (await block.count()) ? block.locator('input, textarea, select, button[data-option]') : page.locator(`[name=${id}], [id=${id}]`);
+  const controls = (await block.count()) ? block.locator('input, textarea, select, button[data-option]') : page.locator(`:is(input, textarea, select):is([name=${id}], [id=${id}])`); // a checkbox group's box shares the id
   const control = controls.first();
   if (!(await control.count())) return false;
   const wanted = [].concat(answer).map(String);

@@ -375,7 +375,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
                           <FormQuestion key={ask.question.id} ask={ask} onAnswer={(value) => act(fletchClient.answerAutopilot(item.url, ask.question.id, value))} />
                         ))}
                         <p className="m-0 text-[14px]" style={{ color: "var(--muted)" }}>
-                          Your answers are saved for the next form that asks the same thing.
+                          Answers about you are saved for the next form that asks the same thing.
                         </p>
                       </div>
                     )}
@@ -418,7 +418,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
                           {item.state === "ready" ? "Open the form again" : "Try again"}
                         </button>
                       )}
-                      {["answers", "writing", "failed"].includes(item.state) && (
+                      {["answers", "writing", "ready", "failed"].includes(item.state) && (
                         <button type="button" onClick={() => act(fletchClient.updateAutopilotJob("skip", item.url))} className="btn-line mt-2 min-h-[44px]">
                           Skip this job
                         </button>

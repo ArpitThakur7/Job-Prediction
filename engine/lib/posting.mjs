@@ -9,7 +9,7 @@ const GREENHOUSE_TYPES = { input_text: 'text', textarea: 'textarea', input_file:
 
 const greenhouseQuestion = ({ label, required, fields: [field] }) => ({
   id: field.name,
-  label: String(label).trim().replace(/[\s*✱]+$/, ''),
+  label: String(label).replace(/\s+/g, ' ').trim().replace(/[\s*✱]+$/, ''),
   type: GREENHOUSE_TYPES[field.type] || 'text',
   options: (field.values || []).map((v) => String(v.label).replace(/\s+/g, ' ').trim()),
   required: Boolean(required),

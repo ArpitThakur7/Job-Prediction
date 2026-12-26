@@ -98,6 +98,7 @@ export function isEntryLevel({ title = '', description = '' }) {
       const around = text.slice(Math.max(0, m.index - 40), m.index + m[0].length + 40);
       return Number(m[1]) >= 2 && Number(m[1]) <= 15 && (!needsWord || /experience|\bexp\b/i.test(around));
     });
+  if (/\b(extensive|several|many|multiple) years\b.{0,60}\bexperience\b/i.test(description)) return false;
   return !asksYears(t, false) && !asksYears(description, true);
 }
 
@@ -215,10 +216,10 @@ function editLog(edit) {
 }
 const updateLog = (url, patch) => editLog((log) => { log.jobs[url] = { ...log.jobs[url], ...patch }; });
 
-/** Jobs auto-apply must not open again: prepared or applied before, here or in the tracker. */
+/** Jobs auto-apply must not open again: prepared, applied to or skipped before, here or in the tracker. */
 export async function doneUrls(store) {
   const done = new Set();
-  for (const [url, entry] of Object.entries((await readLog()).jobs)) if (entry.state === 'ready' || entry.state === 'applied') done.add(url);
+  for (const [url, entry] of Object.entries((await readLog()).jobs)) if (['ready', 'applied', 'skipped'].includes(entry.state)) done.add(url);
   try {
     for (const rows of Object.values(await store.loadApplications())) {
       for (const row of rows) if (row.status && row.status !== 'discovered') done.add(row.url);
@@ -375,7 +376,7 @@ export async function startRun(store, { writer } = {}) {
   if (settings.resumeMode === 'master' && !(await masterResumePdf())) {
     throw userError('MASTER_PDF_MISSING', 'Put your resume PDF at engine/data/resume/resume.pdf, or switch to "New resume for each job"');
   }
-  const waiting = run.items.filter((i) => i.state === 'writing' || i.state === 'answers'); // not finished, so not lost
+  const waiting = run.items.filter((i) => ['writing', 'answers', 'ready'].includes(i.state)); // not sent yet, so not lost
   run = { selecting: true, startedAt: new Date().toISOString(), finishedAt: null, settings, items: waiting, skipped: [], error: undefined };
   const current = run;
   (async () => {
@@ -459,7 +460,10 @@ export async function reopen(url, store) {
   return prepare(item, store);
 }
 
+/** Leaves a job out of this run and later ones. The user can still apply from the job feed. */
 export async function skipJob(url) {
-  findItem(url).state = 'skipped';
+  const item = findItem(url);
+  item.state = 'skipped';
+  await updateLog(url, { company: item.company, title: item.title, state: 'skipped' });
   await saveRun();
 }

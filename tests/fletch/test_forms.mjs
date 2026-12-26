@@ -95,9 +95,9 @@ browserTest('Greenhouse: text and dropdown answers survive the resume upload', a
   const page = await open('greenhouse');
   const { filled, needsReview } = await greenhouse.fill(page, args);
   assert.ok(filled.includes('Resume') && filled.includes('First Name'), String(filled));
-  assert.deepEqual(needsReview, ['How did you hear about us?', 'Do you need sponsorship?']);
+  assert.deepEqual(needsReview, ['How did you hear about us?', 'Do you need sponsorship?', 'Which apply to you?']);
   const sponsor = { id: 'question_2', label: 'Do you need sponsorship?', type: 'select', options: ['Yes', 'No', 'Not sure'], required: true };
-  const r = await fillAnswers(page, [{ question: sponsor, answer: 'No' }, { question: { ...sponsor, id: 'question_1', label: 'How', type: 'text', options: [] }, answer: 'LinkedIn' }]);
+  const r = await fillAnswers(page, [{ question: sponsor, answer: 'No' }, { question: { ...sponsor, id: 'question_1', label: 'How', type: 'text', options: [] }, answer: 'LinkedIn' }, { question: { ...sponsor, id: 'question_3[]', label: 'Which apply to you?', type: 'multi', options: ['Student', 'None of these'] }, answer: ['None of these'] }]);
   assert.deepEqual(r.missed, []);
   assert.equal(await page.locator('.select__single-value').innerText(), 'No');
   assert.deepEqual(await emptyFields(page), []);
@@ -105,7 +105,7 @@ browserTest('Greenhouse: text and dropdown answers survive the resume upload', a
 });
 
 browserTest('Greenhouse: a resume the page refused is reported as missing, not filled', async () => {
-  const page = await open('greenhouse', '?noslot');
+  const page = await open('greenhouse', '?refuse');
   const { filled, needsReview } = await greenhouse.fill(page, args);
   assert.ok(!filled.includes('Resume'), String(filled));
   assert.ok(needsReview.includes('Resume/CV'), String(needsReview));

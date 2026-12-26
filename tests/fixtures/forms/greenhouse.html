@@ -5,6 +5,7 @@
 <div class="field-wrapper"><div role="group" aria-labelledby="upload-label-resume"><div id="upload-label-resume" class="label upload-label">Resume/CV<span>*</span></div><button type="button">Attach</button><input id="resume" type="file" style="opacity:0"></div></div>
 <div class="field-wrapper"><label for="question_1">How did you hear about us?<span>*</span></label><input id="question_1" aria-label="How did you hear about us?" aria-required="true" type="text"></div>
 <div class="field-wrapper"><div class="select"><label id="question_2-label" for="question_2" class="label select__label">Do you need sponsorship?<span>*</span></label><div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div><input class="select__input" id="question_2" role="combobox" aria-labelledby="question_2-label" aria-required="true" type="text"></div></div></div></div>
+<div class="field-wrapper"><fieldset class="checkbox" id="question_3[]" aria-required="true"><legend class="label checkbox__description">Which apply to you?<span>*</span></legend><div class="checkbox__wrapper"><input type="checkbox" id="question_3[]_1" name="question_3[]" required value="1"><label for="question_3[]_1">Student</label></div><div class="checkbox__wrapper"><input type="checkbox" id="question_3[]_2" name="question_3[]" required value="2"><label for="question_3[]_2">None of these</label></div></fieldset></div>
 </form>
 <script>
 // Behaves like react-select: options exist only while the menu is open, and the pick replaces the placeholder.
@@ -16,10 +17,11 @@ const open = () => { close(); const m = document.createElement('div'); m.setAttr
   control.parentElement.append(m); };
 input.addEventListener('input', open); input.addEventListener('click', open);
 // As on the live form: a file is accepted only once the signed upload slot has loaded, attaching clears
-// the text fields, and an accepted file's name replaces the file input. `?noslot` never gets a slot.
+// the text fields, and an accepted file's name replaces the file input. `?refuse` takes no file at all.
 let slot = false;
-if (!location.search) setTimeout(() => { const i = new Image(); i.onload = i.onerror = () => { slot = true; }; i.src = 'uncacheable_attributes/presigned_fields'; }, 2500);
+setTimeout(() => { slot = true; }, 2000);
+performance.getEntriesByType = () => (slot ? [{ name: 'uncacheable_attributes/presigned_fields', responseEnd: 1 }] : []);
 const file = document.getElementById('resume');
 file.addEventListener('change', () => { document.querySelectorAll('input[type=text]').forEach((i) => { i.value = ''; });
-  if (slot) file.outerHTML = '<p>' + file.files[0].name + '</p>'; else file.after('Cannot read properties of undefined'); });
+  if (slot && !location.search) file.outerHTML = '<p>' + file.files[0].name + '</p>'; else file.after('Cannot read properties of undefined'); });
 </script>

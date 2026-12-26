@@ -17,5 +17,5 @@ if errorlevel 1 (
 )
 
 :: It may run only the apply command and edit only the queue folder. Anything else asks you first.
-claude "prepare my applications" --allowedTools "Bash(node engine/apply.mjs *)" "PowerShell(node engine/apply.mjs *)" "Read(/engine/data/queue/**)" "Edit(/engine/data/queue/**)"
+claude "prepare my applications" --allowedTools "Bash(node engine/apply.mjs *)" "PowerShell(node engine/apply.mjs *)" "Edit(./engine/data/queue/**)"
 pause

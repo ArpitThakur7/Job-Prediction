@@ -4,7 +4,7 @@
 //   node engine/apply.mjs start          pick jobs and queue them for writing
 //   node engine/apply.mjs next           the prompt file to read and the draft file to write
 //   node engine/apply.mjs done <slug>    check that draft and move the job on
-//   node engine/apply.mjs skip <slug>    leave a job out of this run
+//   node engine/apply.mjs skip <slug>    leave a job out; auto-apply won't pick it again
 //   node engine/apply.mjs status         one line per job
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
