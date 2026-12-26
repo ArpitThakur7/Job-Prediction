@@ -48,6 +48,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -69,6 +70,22 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
     const t = setInterval(() => fletchClient.getAutopilotStatus().then(setRun).catch(() => {}), 2000);
     return () => clearInterval(t);
   }, [isOpen, showRun, waiting]);
+
+  // Focus moves in on open and back to the button on close; Escape closes.
+  useEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -134,6 +151,9 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#13263A]/40 p-4" onClick={close}>
       <motion.div
+        ref={dialogRef}
+        tabIndex={-1}
+        style={{ outline: "none" }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="autoapply-title"
@@ -181,7 +201,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
                 </label>
               </div>
 
-              <fieldset className="m-0 space-y-2 border-0 p-0">
+              <fieldset className="space-y-2 border-0 p-0">
                 <legend className="mb-1 font-semibold">Resume</legend>
                 <label className="flex min-h-[36px] items-start gap-2">
                   <input type="radio" name="resumeMode" checked={settings.resumeMode === "tailored"} onChange={() => update({ resumeMode: "tailored" })} className="mt-1" />
@@ -204,7 +224,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
               </fieldset>
 
               {settings.resumeMode === "tailored" && (
-                <fieldset className="m-0 space-y-2 border-0 p-0">
+                <fieldset className="space-y-2 border-0 p-0">
                   <legend className="mb-1 font-semibold">Who writes them</legend>
                   <label className="flex min-h-[36px] items-center gap-2">
                     <input type="radio" name="writer" checked={settings.writer === "agent"} onChange={() => update({ writer: "agent" })} />
@@ -295,7 +315,7 @@ export const AutoApplyModal: React.FC<AutoApplyModalProps> = ({ isOpen, onClose 
 
           {showRun && run && (
             <>
-              <p className="m-0" aria-live="polite">
+              <p aria-live="polite">
                 {run.selecting
                   ? "Reading the full job posts. This can take a few minutes."
                   : run.error

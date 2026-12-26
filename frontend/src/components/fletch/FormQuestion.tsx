@@ -25,7 +25,7 @@ export default function FormQuestion({ ask, onAnswer }: { ask: AutopilotAsk; onA
   const boxStyle = { borderColor: "var(--rule)" };
 
   return (
-    <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+    <fieldset disabled={busy} className="min-w-0 border-0 p-0">
       <legend className="mb-2 p-0 font-semibold" id={id}>
         {question.label}
       </legend>
