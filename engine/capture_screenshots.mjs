@@ -15,6 +15,26 @@ fs.mkdirSync(outputDir, { recursive: true });
 const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 };
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 
+// Made-up jobs, so the auto-apply picture never shows where the user is really applying.
+const choice = (id, label, options) => ({ id, label, type: 'select', options, required: true });
+const sampleRun = {
+  running: false, selecting: false, startedAt: null, finishedAt: null, settings: null, skipped: [],
+  items: [
+    {
+      url: 'https://example.com/1', slug: 'a', company: 'Demo Analytics', title: 'Associate Data Scientist', location: 'Bengaluru, India', score: 88, state: 'answers', answers: [],
+      ask: [
+        { question: choice('q1', 'Do you need visa sponsorship to work in India?', ['Yes', 'No']), suggestion: 'No' },
+        { question: choice('q2', 'Are you able to start within 30 days?', ['Yes', 'No']), suggestion: null },
+      ],
+    },
+    {
+      url: 'https://example.com/2', slug: 'b', company: 'Example AI', title: 'Junior ML Engineer', location: 'Remote', score: 84, state: 'ready', ask: [],
+      filled: ['Resume', 'Name', 'Email', 'Phone'], needsReview: ['Expected salary'],
+      answers: [{ label: 'Why do you want to work here?', answer: 'I like ranking problems.', from: 'draft' }],
+    },
+  ],
+};
+
 const shots = [
   { name: '01_home.png', path: '/', wait: 6000 },
   { name: '02_job_feed.png', path: '/jobs', wait: 4000 },
@@ -41,6 +61,17 @@ const shots = [
     },
   },
   { name: '05_resume_check.png', path: '/analyzer', wait: 4000 },
+  {
+    name: '08_auto_apply.png',
+    path: '/jobs',
+    wait: 4000,
+    async act(page) {
+      await page.route('**/api/autopilot/status', (r) => r.fulfill({ json: sampleRun, headers: { 'access-control-allow-origin': '*' } }));
+      await page.getByRole('button', { name: 'Auto-apply' }).click();
+      await page.getByText('Needs your answer', { exact: true }).waitFor();
+      await page.waitForTimeout(800);
+    },
+  },
   // Left out on purpose: Resume studio shows the contact details from your own resume, and the
   // tracker is empty until a scan adds matches.
   { name: '06_mobile_home.png', path: '/', wait: 6000, device: phone },
