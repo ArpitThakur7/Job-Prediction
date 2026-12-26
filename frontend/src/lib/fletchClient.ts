@@ -136,6 +136,20 @@ export interface EngineHealth {
   timestamp?: string;
 }
 
+/** One tracker row, keyed by the Job Hunt tracker's column headers. */
+export type JobHuntRow = Record<string, string> & { "#": number };
+
+export interface JobHuntStatus {
+  initialized: boolean;
+  dir: string;
+  rows?: JobHuntRow[];
+  summary?: { total: number; applied: number; byPortal: Record<string, number>; byStatus: Record<string, number> };
+  cv?: { pdfs: string[]; versions: number };
+  profileSaved?: boolean;
+  latestReport?: { name: string; text: string } | null;
+  setupLog?: string | null;
+}
+
 // ---------------------------------------------------------------------------
 // Error class
 // ---------------------------------------------------------------------------
@@ -518,6 +532,15 @@ export const fletchClient = {
 
   getExportUrl(format: "xlsx" | "csv") {
     return `${FLETCH_API_URL}/api/applications?format=${format}`;
+  },
+
+  /** Job Hunt section (engine/lib/job-hunt.mjs status()). Read-only: the /job-hunt skill does the writing. */
+  async getJobHunt(): Promise<JobHuntStatus> {
+    return safeFetch("/api/job-hunt");
+  },
+
+  getJobHuntFileUrl(kind: "cv" | "tracker", name?: string) {
+    return `${FLETCH_API_URL}/api/job-hunt/${kind}${name ? `?name=${encodeURIComponent(name)}` : ""}`;
   },
 
   async getProfile() {

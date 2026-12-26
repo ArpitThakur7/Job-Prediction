@@ -78,7 +78,8 @@ auth/sessions/
 # Personal AI-assistant tooling (kept locally, not part of the project)
 .agents/
 mcp_config.json
-.claude/
+.claude/*
+!.claude/skills/
 
 # Private planning notes
 docs/IMPROVEMENT_PLAN.md

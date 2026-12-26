@@ -24,6 +24,8 @@ import * as claudeProvider from './lib/claude.mjs';
 import * as geminiProvider from './lib/gemini.mjs';
 import { extractJson } from './lib/extract-json.mjs';
 import { renderResumePdf, renderCoverLetterPdf, writeResumeText, closeBrowser } from './lib/resume-render.mjs';
+import { toIitbTex, templatePreamble, compileTex, hasTectonic } from './lib/iitb-latex.mjs';
+import { huntDir } from './lib/job-hunt.mjs';
 import { normalizeReview, resumeHash, saveReview } from './lib/review.mjs';
 
 /** An error the server turns into `{ code, error }` with this status (409 = the user must set something up). */
@@ -67,13 +69,33 @@ const cut = (bullets, projects, certs = Infinity) => (r) => ({
 });
 const TRIM_STEPS = [(r) => r, cut(4, 4), cut(3, 3), cut(3, 3, 2), cut(2, 3, 2), cut(2, 2, 1)];
 
-async function renderResumeWithPageBudget(resume, outPath) {
+async function renderResumeWithPageBudget(resume, outPath, render = renderResumePdf) {
   let last;
   for (const trim of TRIM_STEPS) {
-    last = await renderResumePdf(trim(resume), outPath);
-    if (last.pageCount <= 1) return last;
+    last = await render(trim(resume), outPath);
+    if ((last.pageCount ?? 1) <= 1) return last;
   }
   return last; // exhausted trim steps — caller warns, file is still the best attempt
+}
+
+// The Job Hunt section's IIT Bombay LaTeX format: resume.tex next to resume.pdf, compiled by Tectonic.
+async function renderIitbPdf(resume, outPath) {
+  const preamble = await templatePreamble(join(huntDir(), 'CV/resume_template.tex'));
+  const texPath = outPath.replace(/\.pdf$/, '.tex');
+  await writeFile(texPath, toIitbTex(resume, preamble));
+  return compileTex(texPath);
+}
+
+// IIT Bombay LaTeX when Tectonic is installed; the HTML render otherwise, or if LaTeX fails for any reason.
+async function renderTailoredResume(resume, outPath) {
+  if (await hasTectonic()) {
+    try {
+      return await renderResumeWithPageBudget(resume, outPath, renderIitbPdf);
+    } catch (err) {
+      console.warn(`  LaTeX render failed, using the HTML render instead: ${err.message.split('\n')[0]}`);
+    }
+  }
+  return renderResumeWithPageBudget(resume, outPath);
 }
 
 // Contact details are exact facts, not something an LLM should "tailor" —
@@ -171,7 +193,7 @@ export function untrustedJobText(job) {
 // covers this conversation) — and produces the full output bundle: PDFs,
 // text copies, resume.json, meta.json. No LLM call happens in this function.
 // `render` swaps the PDF renderers (tests run without a browser).
-export async function finalizeTailoredJob(job, parsed, { render = { resume: renderResumeWithPageBudget, cover: renderCoverLetterPdf } } = {}) {
+export async function finalizeTailoredJob(job, parsed, { render = { resume: renderTailoredResume, cover: renderCoverLetterPdf } } = {}) {
   if (!parsed?.resume || !parsed?.coverLetter) {
     throw new Error('parsed output missing resume or coverLetter field');
   }

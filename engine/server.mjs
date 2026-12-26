@@ -19,6 +19,7 @@ import { findContacts } from './lib/contacts.mjs';
 import yaml from 'js-yaml';
 import 'dotenv/config';
 import { allowedOrigins, checkRequest, corsHeaders, isInside, MAX_BODY_BYTES } from './lib/request-guard.mjs';
+import * as jobHunt from './lib/job-hunt.mjs';
 
 const PORT = Number(process.env.FLETCH_ENGINE_PORT || process.env.DASHBOARD_PORT || 4173);
 const STORE = new XlsxStore(join(ROOT, 'data/applications.xlsx'));
@@ -588,6 +589,23 @@ async function handleDownload(url, res) {
   res.end(data);
 }
 
+// Job Hunt section: read-only. The /job-hunt skill (a Claude session) does all the writing.
+async function handleJobHuntFile(res, kind, url) {
+  const s = await jobHunt.status();
+  // A CV is served only if it is one of the listed role CVs, so ?name= can't reach other files.
+  const name = kind === 'cv' ? s.cv?.pdfs.find((f) => f === url.searchParams.get('name')) : s.initialized && jobHunt.TRACKER;
+  const filePath = name && join(jobHunt.huntDir(), kind === 'cv' ? 'CV' : '', name);
+  if (!filePath || !existsSync(filePath)) return sendJson(res, 404, { error: kind === 'cv' ? 'No CV built yet' : 'No tracker yet' });
+  const data = await readFile(filePath);
+  sendCors(res);
+  res.writeHead(200, {
+    'Content-Type': kind === 'cv' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `${kind === 'cv' ? 'inline' : 'attachment'}; filename="${name}"`,
+    'Content-Length': data.length,
+  });
+  res.end(data);
+}
+
 async function handleProviderHealth(res) {
   const providers = await loadProviders();
   const results = [];
@@ -673,6 +691,9 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/files/download') return await handleDownload(url, res);
     if (url.pathname.startsWith('/api/autopilot/')) return await handleAutopilot(req, res, url);
     if (url.pathname === '/api/contacts' && req.method === 'GET') return await handleContacts(url, res);
+    if (url.pathname === '/api/job-hunt' && req.method === 'GET') return sendJson(res, 200, await jobHunt.status());
+    const huntFile = url.pathname.match(/^\/api\/job-hunt\/(cv|tracker)$/);
+    if (huntFile && req.method === 'GET') return await handleJobHuntFile(res, huntFile[1], url);
 
     sendJson(res, 404, { error: 'Route not found' });
   } catch (err) {
