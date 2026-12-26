@@ -86,13 +86,17 @@ export default {
   async fetch(entry) {
     const terms = entry.searchTerms || DEFAULT_TERMS;
     const byId = new Map();
+    let answered = 0;
+    let lastError;
 
     for (const subtype of SUBTYPES) {
       for (const term of terms) {
         let records;
         try {
           records = await fetchOnePage(subtype, term);
-        } catch {
+          answered++;
+        } catch (err) {
+          lastError = err;
           continue; // one bad term/subtype combo shouldn't fail the whole scan
         }
         for (const r of records) {
@@ -102,6 +106,9 @@ export default {
         await sleep(300);
       }
     }
+
+    // Every search refused is a broken source, not an empty one: say so.
+    if (!answered && lastError) throw lastError;
 
     const jobs = [];
     for (const record of byId.values()) {

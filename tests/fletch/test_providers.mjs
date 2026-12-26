@@ -113,3 +113,9 @@ test('keyed providers fail clearly without keys and never leak them', async () =
     Object.assign(process.env, saved);
   }
 });
+
+test('unstop reports a refusal instead of returning no jobs', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('Forbidden', { status: 403 }));
+  const providers = await loadProviders();
+  await assert.rejects(providers.get('unstop').fetch({ name: 'U', provider: 'unstop' }), /HTTP 403/);
+});
