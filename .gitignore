@@ -86,3 +86,5 @@ docs/IMPROVEMENT_PLAN.md
 
 .superpowers/
 engine/config/autopilot.yaml
+
+engine/config/answers.yaml

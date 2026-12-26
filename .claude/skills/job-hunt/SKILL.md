@@ -1,6 +1,6 @@
 ---
 name: job-hunt
-description: Run Fletch's Job Hunt section for the candidate (setup, IIT Bombay CV, preferences, search LinkedIn/Naukri/Instahyre/Hirist/Foundit/Indeed, shortlist, apply to approved jobs, tracker, reports). Use for "find me new jobs", "apply to 1, 2 and 5", "how many have I applied to?", "update my CV", or setting up the job hunt.
+description: Run Fletch's Job Hunt section for the candidate (setup, IIT Bombay CV, preferences, search LinkedIn/Naukri/Instahyre/Hirist/Foundit/Indeed, shortlist, fill in approved applications for the candidate to send, tracker, reports). Use for "find me new jobs", "apply to 1, 2 and 5", "how many have I applied to?", "update my CV", or setting up the job hunt.
 ---
 
 # Job Hunt
@@ -19,6 +19,8 @@ This is Windows 11: `~` is `C:\Users\<user>`, use `python` (not `python3`), no H
 
 ## Each run
 
-Follow "Each run" in the folder's CLAUDE.md: search → `add` (Shortlisted, full `jd`) → numbered table → wait for approval → record it in `reports/<date>_run.md` → apply in Chrome to the named jobs only → `update` rows → report with `status` totals. An approval such as "all" or "1–8" covers exactly those rows. Stop on captcha, sign-in, account creation, assessments or "unusual activity", and hand those to the candidate. About 20 applications per board per day.
+**The candidate makes the last click.** This overrides step 4 of "Each run" in the folder's CLAUDE.md: never press the button that sends an application.
+
+Follow "Each run" in the folder's CLAUDE.md with that change: search → `add` (Shortlisted, full `jd`) → numbered table → wait for approval → record it in `reports/<date>_run.md` → for the named jobs only, open each in its own Chrome tab, fill the form, attach the CV and stop at the last button. Where one click sends the whole application (Naukri "Apply", LinkedIn "Easy Apply" with nothing to fill), stop on the job page. Leave the tabs open, list them by number, and say what to check in each. When the candidate says which ones they sent, `update` those rows to Applied and report with `status` totals. An approval such as "all" or "1–8" covers exactly those rows. Stop on captcha, sign-in, account creation, assessments or "unusual activity", and hand those to the candidate. About 20 applications per board per day.
 
 Optionally offer a weekday-morning scheduled search that only shortlists and never applies.

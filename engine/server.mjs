@@ -14,7 +14,8 @@ import { buildSystemPrompt, finalizeTailoredJob, tailorForJob } from './tailor.m
 import { getCachedReview, readMasterResume, resumeHash, reviewJob } from './lib/review.mjs';
 import { chromium } from 'playwright';
 import { openAndFill } from './lib/ats/index.mjs';
-import { doneUrls, findTailoredMeta, getRun, loadAllJobs, loadSettings, markApplied, pickJobs, saveSettings, startRun } from './lib/autopilot.mjs';
+import * as autopilot from './lib/autopilot.mjs';
+import { findTailoredMeta } from './lib/autopilot.mjs';
 import { findContacts } from './lib/contacts.mjs';
 import yaml from 'js-yaml';
 import 'dotenv/config';
@@ -487,30 +488,41 @@ async function handleResume(req, res) {
 }
 
 async function handleAutopilot(req, res, url) {
-  const route = url.pathname.replace('/api/autopilot/', '');
-  if (route === 'settings' && req.method === 'GET') return sendJson(res, 200, { settings: await loadSettings() });
-  if (route === 'settings' && req.method === 'PUT') return sendJson(res, 200, { settings: await saveSettings((await readJsonBody(req)).settings || {}) });
-  if (route === 'preview' && req.method === 'GET') {
-    const jobs = pickJobs(await loadAllJobs(), await loadSettings(), await doneUrls(STORE));
-    return sendJson(res, 200, { jobs: jobs.map(({ url, title, company, location, source, combinedScore, score }) => ({ url, title, company, location, source, score: combinedScore ?? score ?? 0 })) });
+  const route = `${req.method} ${url.pathname.replace('/api/autopilot/', '')}`;
+  const body = ['POST', 'PUT'].includes(req.method) ? await readJsonBody(req) : {};
+  const jobUrl = () => {
+    if (typeof body.url !== 'string' || !body.url) throw Object.assign(new Error('url is required'), { code: 'NO_URL', status: 400 });
+    return body.url;
+  };
+  const routes = {
+    'GET settings': async () => ({ settings: await autopilot.loadSettings() }),
+    'PUT settings': async () => ({ settings: await autopilot.saveSettings(body.settings || {}) }),
+    'GET preview': async () => {
+      const [all, settings, done] = await Promise.all([autopilot.loadAllJobs(), autopilot.loadSettings(), autopilot.doneUrls(STORE)]);
+      const show = ({ url: u, title, company, location, source, combinedScore, score }) => ({ url: u, title, company, location, source, score: combinedScore ?? score ?? 0 });
+      const jobs = autopilot.pickJobs(all, settings, done).map(show);
+      const best = jobs.length ? null : autopilot.pickJobs(all, { ...settings, minScore: 1, maxJobs: 1 }, done).map(show)[0] || null;
+      return { jobs, best };
+    },
+    'GET status': async () => autopilot.getRun(),
+    'POST run': async () => {
+      if (!body.confirm) throw Object.assign(new Error('Confirmation required. Auto-apply opens filled forms and never sends them.'), { code: 'CONFIRM', status: 400 });
+      return autopilot.startRun(STORE, { writer: body.writer });
+    },
+    'POST next': async () => ({ packet: await autopilot.nextPacket() }),
+    'POST draft': async () => autopilot.acceptDraft(jobUrl(), body.draft, STORE),
+    'POST answer': async () => (await autopilot.answerQuestion(jobUrl(), body.questionId, body.value ?? null, STORE), autopilot.getRun()),
+    'POST open': async () => (await autopilot.reopen(jobUrl(), STORE), autopilot.getRun()),
+    'POST skip': async () => (await autopilot.skipJob(jobUrl()), autopilot.getRun()),
+    'POST applied': async () => (await autopilot.markApplied(jobUrl(), STORE), { ok: true }),
+  };
+  if (!routes[route]) return sendJson(res, 404, { error: 'Route not found' });
+  try {
+    sendJson(res, 200, await routes[route]());
+  } catch (err) {
+    if (!err.code || !err.status) throw err;
+    sendJson(res, err.status, { code: err.code, error: err.message });
   }
-  if (route === 'status' && req.method === 'GET') return sendJson(res, 200, getRun());
-  if (route === 'run' && req.method === 'POST') {
-    if (!(await readJsonBody(req)).confirm) return sendJson(res, 400, { error: 'Confirmation required. Auto-apply opens filled forms and never sends them.' });
-    try {
-      return sendJson(res, 200, await startRun(STORE));
-    } catch (err) {
-      if (err.code) return sendJson(res, err.status, { code: err.code, error: err.message });
-      throw err;
-    }
-  }
-  if (route === 'applied' && req.method === 'POST') {
-    const { url: jobUrl } = await readJsonBody(req);
-    if (!jobUrl) return sendJson(res, 400, { error: 'url is required' });
-    await markApplied(jobUrl, STORE);
-    return sendJson(res, 200, { ok: true });
-  }
-  sendJson(res, 404, { error: 'Route not found' });
 }
 
 async function handleContacts(url, res) {
@@ -704,6 +716,7 @@ const server = createServer(async (req, res) => {
 });
 
 if (process.argv[1] && process.argv[1].endsWith('server.mjs')) {
+  await autopilot.loadRun();
   server.listen(PORT, '127.0.0.1', () => {
     console.log(`[Fletch Engine] Server listening on http://127.0.0.1:${PORT}`);
   });

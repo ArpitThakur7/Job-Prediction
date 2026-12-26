@@ -8,7 +8,7 @@ test('Golden Rule Verification: NO ATS filler module contains any submit action'
   const atsDir = join(ROOT, 'lib/ats');
   const files = (await readdir(atsDir)).filter((f) => f.endsWith('.mjs'));
   // Auto-apply drives the same forms, so it is held to the same rule.
-  files.push('../autopilot.mjs');
+  files.push('../autopilot.mjs', '../../apply.mjs');
 
   assert.ok(files.length >= 4, 'Expected at least 4 ATS filler modules');
 
