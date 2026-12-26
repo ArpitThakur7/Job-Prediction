@@ -35,8 +35,8 @@ and writes a resume tailored to that one job, using only facts from your own mas
 - **Tailors a resume per job, without inventing anything.** An LLM rewrites your resume for one posting in
   the IIT Bombay format. A truth guard then removes any employer, project, skill or number that isn't in your
   master resume or project bank, *before* the PDF is made. The cover letter gets the same check.
-- **Helps you apply, never applies for you.** It can open an application form and pre-fill your details,
-  but it never clicks Submit.
+- **Prepares applications, never sends them.** It opens Greenhouse, Lever and Ashby forms in browser tabs with
+  your resume attached and the questions answered. You check each one and click Submit. See [Applying](#applying).
 - **Tracks your applications.** Strong and good matches from each scan go to the tracker; statuses and notes
   live in `applications.xlsx`, and new scans merge in without overwriting what you wrote.
 - **Keeps your data on your machine.** Everything runs locally. The engine only answers your own frontend.
@@ -195,12 +195,30 @@ from your resume. Reviews are cached per job and resume, and tailoring returns o
 
 The resume check's ATS number is a separate **resume quality** score (formatting and keywords), not fit to a job.
 
+## Applying
+
+1. Start Fletch with `run.bat`, open the job feed and click **Auto-apply**. Set the lowest score, where you can
+   work, and whether you want a new resume for each job or your own PDF as it is.
+2. Click **Prepare**. Fletch reads each full post again, drops closed ones and ones that ask for experience, and
+   scores the rest on the whole text.
+3. If "Claude Code or Antigravity" writes for you, double-click `apply.bat` (Claude Code), or open this folder in
+   Antigravity or another coding agent and type `prepare my applications`. The rules it follows are in `AGENTS.md`.
+   With an AI key in `engine/.env`, or with your own PDF, skip this step.
+4. Answer what only you can: visa, pay, notice period, consent. Each answer is saved in `engine/config/answers.yaml`
+   and reused only for the same question.
+5. Each form opens filled in its own tab. Read the answers, finish what's left, and click Submit yourself.
+
+For Naukri, LinkedIn, Indeed, Instahyre and Hirist, use the `/job-hunt` skill in a Claude Code session with Claude in
+Chrome. It shortlists jobs, and for the ones you approve it fills the application in your own browser and stops at
+the last button. The **Job Hunt** page shows its tracker.
+
 ## Roadmap
 
 - [x] One explainable fit score in the job feed, plus an on-demand AI review
 - [x] Truth guard before rendering, covering the summary, skills and cover letter
 - [x] Tailored resumes in the IIT Bombay format
 - [x] 18 job sources across company job systems, remote boards and worldwide search
+- [x] Applications prepared by Claude Code, Antigravity or an AI key, with the last click left to you
 - [x] Scan first, filter after: no preferences form, filters that run in the engine
 - [x] Security baseline: local-only engine, rate-limited auth, secret scanning, CodeQL
 - [ ] Tailoring v2: map each job requirement to evidence in your resume and review changes bullet by bullet

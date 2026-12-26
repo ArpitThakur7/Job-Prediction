@@ -51,7 +51,7 @@ export default function JobHuntPage() {
             <h1 className="sr-only">Job Hunt</h1>
             <p className="text-sm max-w-2xl" style={muted}>
               Claude runs this section: type <code className="font-mono">/job-hunt</code> in a Claude session in this project. It searches LinkedIn, Naukri,
-              Instahyre, Hirist, Foundit and Indeed, shortlists jobs here, and applies only to the ones you approve.
+              Instahyre, Hirist, Foundit and Indeed, shortlists jobs here, and fills in the ones you approve. You send each one yourself.
             </p>
           </div>
           <button onClick={load} className="btn-line !py-2 !px-3 text-sm" disabled={loading}>
