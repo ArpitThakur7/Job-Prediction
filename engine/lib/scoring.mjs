@@ -13,7 +13,7 @@ export const PIPELINE_FILES = ['data/pipeline.json', 'data/pipeline-india.json']
 const SCORE_FIELDS = ['combinedScore', 'scoreSource', 'scoreParts', 'matchedSkills', 'missingSkills', 'resumeHash', 'verdict'];
 
 /**
- * Normalizes Salvo deterministic 0-5 score to 0-100 (the "basic" score used when the backend is offline).
+ * Normalizes Fletch deterministic 0-5 score to 0-100 (the "basic" score used when the backend is offline).
  */
 export function scoreDeterministic(job, profile) {
   const result = scoreJob(job, profile);
@@ -141,7 +141,7 @@ export function rescoreSavedJobs({ reason = 'manual', apiBaseUrl = API_BASE_URL 
   state.running = true;
   chain = chain
     .then(() => (gen === state.gen ? runRescore(gen, apiBaseUrl) : undefined))
-    .catch((err) => console.error(`[Salvo Engine] rescore (${reason}) failed:`, err.message))
+    .catch((err) => console.error(`[Fletch Engine] rescore (${reason}) failed:`, err.message))
     .finally(() => { if (gen === state.gen) state.running = false; });
   return chain;
 }
@@ -191,7 +191,7 @@ async function runRescore(gen, apiBaseUrl) {
     await new XlsxStore(join(ROOT, 'data/applications.xlsx'))
       .updateScores(new Map([...scored].map(([url, j]) => [url, j.combinedScore])));
   } catch (err) {
-    console.error('[Salvo Engine] tracker score update skipped:', err.message);
+    console.error('[Fletch Engine] tracker score update skipped:', err.message);
   }
   state.resumeHash = resumeHash;
 }

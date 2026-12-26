@@ -62,7 +62,7 @@ Thumbs.db
 *.key
 secrets/
 
-# Salvo Local-First Privacy (personal tracking & credentials stay local)
+# Fletch Local-First Privacy (personal tracking & credentials stay local)
 *.pdf
 data/applications.xlsx
 data/pipeline*.json
@@ -78,9 +78,13 @@ auth/sessions/
 # Personal AI-assistant tooling (kept locally, not part of the project)
 .agents/
 mcp_config.json
-.claude/
+.claude/*
+!.claude/skills/
 
 # Private planning notes
 docs/IMPROVEMENT_PLAN.md
 
 .superpowers/
+engine/config/autopilot.yaml
+
+engine/config/answers.yaml

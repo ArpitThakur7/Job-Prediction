@@ -1,6 +1,6 @@
 # 🔌 Guide: Adding a New Discovery Provider
 
-Salvo auto-discovers every provider file placed in `engine/providers/`.
+Fletch auto-discovers every provider file placed in `engine/providers/`.
 To add a new discovery source, create a file `engine/providers/<name>.mjs` (avoid names starting with `_`).
 
 ---

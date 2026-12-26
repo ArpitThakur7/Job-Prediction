@@ -33,7 +33,7 @@ def extract_education(text: str) -> str:
 
 
 def estimate_min_experience_from_title(title: str) -> float:
-    """Seniority heuristic used for live (Salvo) jobs that state no years explicitly."""
+    """Seniority heuristic used for live (Fletch) jobs that state no years explicitly."""
     t = str(title or "").lower()
     if "intern" in t or "trainee" in t:
         return 0.0

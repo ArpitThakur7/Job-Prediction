@@ -89,8 +89,8 @@ async def create_job(
         raise HTTPException(status_code=500, detail="Failed to create job") from exc
 
 
-def _load_salvo_pipeline_jobs(limit: int = 50, skip: int = 0) -> List[JobResponse]:
-    """Load live scraped jobs from Salvo pipeline files (pipeline.json & pipeline-india.json)."""
+def _load_fletch_pipeline_jobs(limit: int = 50, skip: int = 0) -> List[JobResponse]:
+    """Load live scraped jobs from Fletch pipeline files (pipeline.json & pipeline-india.json)."""
     import os, json
     from backend.config import engine_data_dir
     all_jobs: List[JobResponse] = []
@@ -126,7 +126,7 @@ def _load_salvo_pipeline_jobs(limit: int = 50, skip: int = 0) -> List[JobRespons
                                 job_type="FULL_TIME",
                                 category="Engineering",
                                 industry=str(j.get("source") or "Live Web Scrape"),
-                                posted_by="salvo-live-scraper",
+                                posted_by="fletch-live-scraper",
                                 created_at=datetime.utcnow(),
                                 is_active=True,
                             )
@@ -148,12 +148,12 @@ async def list_jobs(
 ) -> List[JobResponse]:
     """
     List live jobs with optional filters and safe pagination.
-    Prioritizes real-time Salvo pipeline jobs fetched from live websites over offline training data.
+    Prioritizes real-time Fletch pipeline jobs fetched from live websites over offline training data.
     """
-    # 1. First priority: live Salvo pipeline scraped positions
-    salvo_jobs = _load_salvo_pipeline_jobs(limit=limit, skip=skip)
-    if salvo_jobs:
-        return salvo_jobs
+    # 1. First priority: live Fletch pipeline scraped positions
+    fletch_jobs = _load_fletch_pipeline_jobs(limit=limit, skip=skip)
+    if fletch_jobs:
+        return fletch_jobs
 
     from backend.redis_client import cache_get, cache_set
 

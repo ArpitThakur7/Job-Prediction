@@ -6,7 +6,7 @@ import JobCity from "@/components/city/JobCity";
 import TallestList from "@/components/city/TallestList";
 import { DEMO_JOBS, type CityJob } from "@/components/city/cityLayout";
 import { Marquee } from "@/components/ui/marquee";
-import { salvoClient, type SalvoJob } from "@/lib/salvoClient";
+import { fletchClient, type FletchJob } from "@/lib/fletchClient";
 import { bandBadgeStyle, bandColor, bandFor, jobScore } from "@/lib/jobScore";
 
 const KEY = [
@@ -30,7 +30,7 @@ const DIRECTORY = [
   { name: "Job post reader", where: "Resume", href: "/parser", text: "Paste a job post and pull out what it actually requires." },
 ];
 
-const toCityJob = (j: SalvoJob): CityJob => ({ url: j.url, company: j.company || "Company", title: j.title || "Role", score: jobScore(j) });
+const toCityJob = (j: FletchJob): CityJob => ({ url: j.url, company: j.company || "Company", title: j.title || "Role", score: jobScore(j) });
 
 export default function Landing() {
   const [real, setReal] = useState<CityJob[] | null>(null);
@@ -39,9 +39,9 @@ export default function Landing() {
 
   useEffect(() => {
     let live = true;
-    salvoClient
+    fletchClient
       .getJobs({ mode: "global", limit: 100 })
-      .then((d) => live && setReal(((d.jobs || []) as SalvoJob[]).filter((j) => !j.blocked).map(toCityJob)))
+      .then((d) => live && setReal(((d.jobs || []) as FletchJob[]).filter((j) => !j.blocked).map(toCityJob)))
       .catch(() => live && setReal([]));
     return () => {
       live = false;

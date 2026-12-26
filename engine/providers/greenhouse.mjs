@@ -73,6 +73,7 @@ export default {
           postedAt: toEpochMs(j.updated_at || j.first_published),
           source: 'greenhouse',
           ats: 'greenhouse',
+          board: apiUrl.match(/boards\/([^/]+)/)?.[1], // finds the form when the job lives on the company's own site
         };
       })
       .filter(Boolean);

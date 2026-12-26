@@ -19,7 +19,7 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 export const DEFAULT_ALLOWED_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
 
 export function allowedOrigins(env = process.env) {
-  const raw = env.SALVO_ALLOWED_ORIGINS;
+  const raw = env.FLETCH_ALLOWED_ORIGINS;
   if (!raw) return new Set(DEFAULT_ALLOWED_ORIGINS);
   return new Set(raw.split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean));
 }

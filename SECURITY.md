@@ -15,7 +15,7 @@ details, job applications, and API keys for LLM providers.
 
 | Part | Listens on | Protection |
 |------|-----------|------------|
-| Salvo engine | `127.0.0.1:4173` | Loopback only. Rejects requests whose `Host` isn't a loopback name (DNS rebinding) and requests from any browser origin not in `SALVO_ALLOWED_ORIGINS` (default: the local frontend). No stack traces in responses; request bodies capped at 2 MB. |
+| Fletch engine | `127.0.0.1:4173` | Loopback only. Rejects requests whose `Host` isn't a loopback name (DNS rebinding) and requests from any browser origin not in `FLETCH_ALLOWED_ORIGINS` (default: the local frontend). No stack traces in responses; request bodies capped at 2 MB. |
 | Prediction API | `127.0.0.1:8000` | CORS limited to configured origins; JWT auth on user routes. |
 | Frontend | `localhost:3000` | No secrets in the browser bundle. |
 

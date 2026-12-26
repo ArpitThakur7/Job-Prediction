@@ -24,9 +24,9 @@ def _resume_text(resume_data: Dict[str, Any]) -> str:
     return " ".join(str(p) for p in parts if p)
 
 
-def _load_salvo_live_jobs() -> List[Dict[str, Any]]:
+def _load_fletch_live_jobs() -> List[Dict[str, Any]]:
     """
-    Load live scraped jobs strictly from Salvo pipeline files (pipeline.json & pipeline-india.json).
+    Load live scraped jobs strictly from Fletch pipeline files (pipeline.json & pipeline-india.json).
     Never loads offline training datasets or CSV files.
     """
     import json
@@ -62,7 +62,7 @@ def _load_salvo_live_jobs() -> List[Dict[str, Any]]:
                     min_exp = estimate_min_experience_from_title(title)
 
                     all_jobs.append({
-                        "job_id": url or f"salvo_{len(all_jobs)}",
+                        "job_id": url or f"fletch_{len(all_jobs)}",
                         "title": title,
                         "company": str(j.get("company") or "Technology Enterprise"),
                         "location": str(j.get("location") or "Remote"),
@@ -74,17 +74,17 @@ def _load_salvo_live_jobs() -> List[Dict[str, Any]]:
                         "salary_max": 165000 if min_exp >= 2.0 else 65000,
                         "category": "Engineering",
                         "url": url,
-                        "source": str(j.get("source") or "Salvo Live Pipeline"),
+                        "source": str(j.get("source") or "Fletch Live Pipeline"),
                     })
         except Exception as e:
-            logger.warning("Failed loading salvo pipeline %s: %s", fname, e)
+            logger.warning("Failed loading fletch pipeline %s: %s", fname, e)
 
     return all_jobs
 
 
 def _load_fallback_jobs_from_csv() -> List[Dict[str, Any]]:
-    """Legacy alias: redirected to live Salvo pipeline to avoid CSV pollution."""
-    return _load_salvo_live_jobs()
+    """Legacy alias: redirected to live Fletch pipeline to avoid CSV pollution."""
+    return _load_fletch_live_jobs()
 
 
 def _load_fallback_resumes_from_csv() -> List[Dict[str, Any]]:
@@ -113,7 +113,7 @@ def _load_fallback_resumes_from_csv() -> List[Dict[str, Any]]:
 
 def match_resume_to_jobs(resume_id: str, top_k: int = 10) -> List[Dict[str, Any]]:
     """
-    Score every live Salvo job with the fit score. Single user: the master resume is
+    Score every live Fletch job with the fit score. Single user: the master resume is
     used when it exists (same number as the jobs feed); otherwise the stored resume's text.
     """
     text = _master_resume()
@@ -126,7 +126,7 @@ def match_resume_to_jobs(resume_id: str, top_k: int = 10) -> List[Dict[str, Any]
     from backend.services.fit_scorer import load_location_prefs, score_fit
     prefs = load_location_prefs()
     scored_jobs = []
-    for job in _load_salvo_live_jobs():
+    for job in _load_fletch_live_jobs():
         # Same fields the engine sends to /match/score-jobs, so the feed and this page agree.
         fit = score_fit(text, {k: job.get(k) for k in ("title", "description", "company", "location")}, prefs)
         scored_jobs.append({
@@ -229,7 +229,7 @@ def match_job_to_resumes(job_id: str, top_k: int = 10) -> List[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# Live scoring for the Salvo feed: one posting vs the user's master resume
+# Live scoring for the Fletch feed: one posting vs the user's master resume
 # ---------------------------------------------------------------------------
 
 def _master_resume() -> Optional[str]:

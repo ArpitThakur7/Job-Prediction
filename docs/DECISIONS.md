@@ -1,28 +1,28 @@
-# Architecture & Engineering Decisions (Salvo Integration)
+# Architecture & Engineering Decisions (Fletch Integration)
 
-This document tracks all key technical decisions, trade-offs, and rationale made during the integration of **Salvo (Agentic Job Discovery & Application Assistant)** into **Project 1 (Job Prediction 3D Platform)**.
+This document tracks all key technical decisions, trade-offs, and rationale made during the integration of **Fletch (Agentic Job Discovery & Application Assistant)** into **Project 1 (Job Prediction 3D Platform)**.
 
 ---
 
 ## Decision 1: Runtime Model & Companion Engine Architecture
 * **Status**: Accepted
-* **Context**: Salvo relies on local Node.js capabilities: Playwright headless Chromium for rendering ATS-parseable single-column PDFs, Playwright headed Chromium for assisted form pre-filling, and local ExcelJS operations on `data/applications.xlsx`. Project 1 has a Next.js 16 frontend and a Python FastAPI backend.
+* **Context**: Fletch relies on local Node.js capabilities: Playwright headless Chromium for rendering ATS-parseable single-column PDFs, Playwright headed Chromium for assisted form pre-filling, and local ExcelJS operations on `data/applications.xlsx`. Project 1 has a Next.js 16 frontend and a Python FastAPI backend.
 * **Options Considered**:
   1. *Pure Next.js Server Actions / App Router API*: Bundle Playwright, ExcelJS, and providers directly into Next.js route handlers.
   2. *Full Python Port*: Rewrite all providers, Playwright scripts, and Excel handlers in Python.
-  3. *Local Companion Node Engine (`engine/`)*: Keep Salvo's Node ESM architecture intact in a dedicated `/engine` directory with an HTTP REST/SSE server (running on `http://127.0.0.1:4173`), accessed by Next.js frontend pages directly or via Next.js proxy routes.
+  3. *Local Companion Node Engine (`engine/`)*: Keep Fletch's Node ESM architecture intact in a dedicated `/engine` directory with an HTTP REST/SSE server (running on `http://127.0.0.1:4173`), accessed by Next.js frontend pages directly or via Next.js proxy routes.
 * **Decision**: **Option 3 (Companion Node Engine)**.
 * **Rationale**:
-  - Preserves 100% of Salvo's battle-tested providers, locator scripts, and Playwright DOM handlers without costly rewrite bugs.
+  - Preserves 100% of Fletch's battle-tested providers, locator scripts, and Playwright DOM handlers without costly rewrite bugs.
   - Keeps Playwright browser automation cleanly isolated from Next.js build/runtime dependencies.
-  - Adheres strictly to Salvo's local-first privacy guarantee: the engine binds strictly to `127.0.0.1` and runs on the user's local machine where their resume, `.env` credentials, and browser reside.
+  - Adheres strictly to Fletch's local-first privacy guarantee: the engine binds strictly to `127.0.0.1` and runs on the user's local machine where their resume, `.env` credentials, and browser reside.
   - If the Next.js frontend is deployed to cloud/preview, it can either connect to the local companion engine via configured localhost base URL or operate in view/export mode.
 
 ---
 
 ## Decision 2: Storage Architecture & The Excel Single-Source-of-Truth
 * **Status**: Accepted
-* **Context**: Salvo's core philosophy mandates `data/applications.xlsx` as the single source of truth. Users frequently view and edit notes and statuses directly in Excel.
+* **Context**: Fletch's core philosophy mandates `data/applications.xlsx` as the single source of truth. Users frequently view and edit notes and statuses directly in Excel.
 * **Decision**:
   - Implement a clean `Store` interface (`lib/store/interface.mjs`).
   - Provide `XlsxStore` as the primary implementation utilizing ExcelJS.
@@ -34,10 +34,10 @@ This document tracks all key technical decisions, trade-offs, and rationale made
 
 ## Decision 3: Dual-Signal Scoring Architecture (Deterministic Rule Score + XGBoost ML)
 * **Status**: Accepted
-* **Context**: Salvo uses a deterministic 0-100 scoring engine (`lib/filter.mjs`) based on title matching, location/remote gates, skills, and keyword weights. Project 1 has a trained XGBoost ML classification model (`ml/model/xgb_matcher.pkl`) that predicts candidate-to-job match probabilities based on semantic features, experience gaps, and token overlap.
+* **Context**: Fletch uses a deterministic 0-100 scoring engine (`lib/filter.mjs`) based on title matching, location/remote gates, skills, and keyword weights. Project 1 has a trained XGBoost ML classification model (`ml/model/xgb_matcher.pkl`) that predicts candidate-to-job match probabilities based on semantic features, experience gaps, and token overlap.
 * **Decision**:
   - Maintain both scores as distinct, transparent signals:
-    1. `relevanceScore` (0-100): Salvo's deterministic, explainable rule score with clear rationale badges (e.g., "title match", "open globally", "stack: react, node").
+    1. `relevanceScore` (0-100): Fletch's deterministic, explainable rule score with clear rationale badges (e.g., "title match", "open globally", "stack: react, node").
     2. `predictionScore` (0-100): Project 1's XGBoost ML model prediction probability.
     3. `combinedScore` (0-100): Configurable weighted blend (default: 60% relevance + 40% ML prediction), configured in `config/profile.yaml`.
   - Zero LLM calls for triage: All filtering and scoring remain 100% deterministic and free.
@@ -68,20 +68,20 @@ This document tracks all key technical decisions, trade-offs, and rationale made
 
 ## Decision 6: Resilient Client Error Handling & Typed API Errors
 * **Status**: Accepted
-* **Context**: The original `salvoClient` methods called `res.json()` without checking `res.ok`, causing cryptic client-side failures.
+* **Context**: The original `fletchClient` methods called `res.json()` without checking `res.ok`, causing cryptic client-side failures.
 * **Decision**:
-  - Introduce a `SalvoApiError` class with `status`, `endpoint`, and semantic helpers (`isOffline`, `isConflict`).
+  - Introduce a `FletchApiError` class with `status`, `endpoint`, and semantic helpers (`isOffline`, `isConflict`).
   - All API calls routed through a shared `safeFetch()` that validates response status before parsing JSON.
-  - Engine unreachable errors (`TypeError: fetch failed`) are caught and wrapped as `SalvoApiError(status: 0)`.
+  - Engine unreachable errors (`TypeError: fetch failed`) are caught and wrapped as `FletchApiError(status: 0)`.
   - SSE scan stream now includes automatic reconnection with exponential backoff (max 3 retries, 1-8s intervals).
 
 ---
 
 ## Decision 7: Engine Connection Guard & Health-Aware UI
 * **Status**: Accepted
-* **Context**: Users frequently forget to start the companion engine, resulting in blank Salvo pages.
+* **Context**: Users frequently forget to start the companion engine, resulting in blank Fletch pages.
 * **Decision**:
-  - Implement `SalvoConnectionGuard` wrapper that checks `/api/health` on mount and polls every 10s.
+  - Implement `FletchConnectionGuard` wrapper that checks `/api/health` on mount and polls every 10s.
   - When engine is offline: shows a diagnostic banner with the startup command and a "Copy" button.
   - Supports `degradedMode` (default true): still renders page content behind the banner.
   - Auto-recovers when the engine comes online.

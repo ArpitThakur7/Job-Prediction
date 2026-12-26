@@ -4,7 +4,7 @@
 
 **Goal:** Replace the missing XGBoost model with one explainable rules-based fit score (used on every page), add an on-demand AI review, count experience from work dates only, and make tailoring use the master resume the user uploads.
 
-**Architecture:** The backend (FastAPI, Python) owns resume parsing and the fit score (`backend/services/fit_scorer.py`), reading the master resume and job files from the engine's data folder. The engine (Node "Salvo", `engine/`) owns jobs, rescoring, the AI review and tailoring; it calls the backend to score and falls back to its own rule score when the backend is down. Frontend changes are in Plan B.
+**Architecture:** The backend (FastAPI, Python) owns resume parsing and the fit score (`backend/services/fit_scorer.py`), reading the master resume and job files from the engine's data folder. The engine (Node "Fletch", `engine/`) owns jobs, rescoring, the AI review and tailoring; it calls the backend to score and falls back to its own rule score when the backend is down. Frontend changes are in Plan B.
 
 **Tech Stack:** Python 3.13, FastAPI, pytest; Node ESM, `node --test`; sentence-transformers MiniLM (`ml/semantic.py`).
 
@@ -211,7 +211,7 @@ def test_bands():
 
 **Files:**
 - Modify: `engine/lib/scoring.mjs` (rewrite), `engine/server.mjs` (scan scoring ~L190, `handleResume` ~L465, scan start, health), `engine/config/scoring.yaml` (drop `weights`, keep `thresholds`), `engine/lib/store/*` if `mergeScannedJobs` needs the new fields
-- Test: `tests/salvo/test_scoring.mjs` (rewrite), `tests/salvo/test_server_api.mjs` (add cases)
+- Test: `tests/fletch/test_scoring.mjs` (rewrite), `tests/fletch/test_server_api.mjs` (add cases)
 
 **Interfaces:**
 - Consumes: backend `POST /match/score-jobs` (Task 4).
@@ -237,7 +237,7 @@ def test_bands():
 **Files:**
 - Create: `engine/lib/review.mjs`, `engine/modes/review-fit.md` (prompt)
 - Modify: `engine/server.mjs` (route), `engine/tailor.mjs` (select provider shared via `selectProvider` export)
-- Test: `tests/salvo/test_review.mjs`
+- Test: `tests/fletch/test_review.mjs`
 
 **Interfaces:**
 - Consumes: `selectProvider()` and `provider.generateWithRetry(systemPrompt, untrustedData)`, `extractJson` (existing); `loadTrustedFactBank()` from `engine/lib/truth-guard.mjs`.
@@ -261,7 +261,7 @@ def test_bands():
 **Files:**
 - Modify: `engine/tailor.mjs` (missing resume → typed error; `portfolio.yaml` optional; output includes `review`), `engine/modes/tailor-resume.md` (add the `review` object to the required JSON), `engine/server.mjs` (tailor route maps errors to 409)
 - Create: `backend/services/resume_markdown.py`; route `GET /api/resume/{resume_id}/markdown` in `backend/routes/resume.py`
-- Test: `tests/salvo/test_tailor.mjs`, `tests/unit/test_resume_markdown.py`
+- Test: `tests/fletch/test_tailor.mjs`, `tests/unit/test_resume_markdown.py`
 
 **Interfaces:**
 - Consumes: `saveReview` (Task 7); backend structured resume (`StructuredResumeSchema`).

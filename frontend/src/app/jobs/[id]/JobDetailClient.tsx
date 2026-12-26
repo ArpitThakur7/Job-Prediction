@@ -3,9 +3,9 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { salvoClient, SalvoJob, SalvoApiError } from "@/lib/salvoClient";
-import TailorModal from "@/components/salvo/TailorModal";
-import SalvoConnectionGuard from "@/components/salvo/SalvoConnectionGuard";
+import { fletchClient, FletchJob, FletchApiError } from "@/lib/fletchClient";
+import TailorModal from "@/components/fletch/TailorModal";
+import FletchConnectionGuard from "@/components/fletch/FletchConnectionGuard";
 import ScoreBreakdown from "@/components/score/ScoreBreakdown";
 import AiReview from "@/components/score/AiReview";
 import { useToast } from "@/context/ToastContext";
@@ -20,7 +20,7 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
   const searchParams = useSearchParams();
   const { addToast } = useToast();
 
-  const [job, setJob] = useState<SalvoJob | null>(null);
+  const [job, setJob] = useState<FletchJob | null>(null);
   const [loading, setLoading] = useState(true);
   const [isTailorOpen, setIsTailorOpen] = useState(false);
   const [prepping, setPrepping] = useState(false);
@@ -47,7 +47,7 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
 
       try {
         // 1. Try targeted getJob API
-        const data = await salvoClient.getJob(decoded);
+        const data = await fletchClient.getJob(decoded);
         if (data?.job) {
           setJob(data.job);
           setLoading(false);
@@ -59,9 +59,9 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
 
       // 2. Client-side fallback: search jobs feed
       try {
-        const feed = await salvoClient.getJobs({ limit: 100 });
+        const feed = await fletchClient.getJobs({ limit: 100 });
         const normTarget = decoded.replace(/\/$/, "").toLowerCase();
-        const found = (feed.jobs || []).find((j: SalvoJob) => {
+        const found = (feed.jobs || []).find((j: FletchJob) => {
           if (!j.url) return false;
           const jNorm = j.url.replace(/\/$/, "").toLowerCase();
           return (
@@ -90,7 +90,7 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
     if (!job) return;
     setPrepping(true);
     try {
-      const result = await salvoClient.prepJob(job.url);
+      const result = await fletchClient.prepJob(job.url);
       if (result.ok) {
         addToast({
           type: "success",
@@ -100,7 +100,7 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
         });
       }
     } catch (err) {
-      if (err instanceof SalvoApiError && err.isConflict) {
+      if (err instanceof FletchApiError && err.isConflict) {
         addToast({ type: "warning", title: "The tracker file is open in Excel", message: "Close it in Excel, then try again.", duration: 6000 });
       } else {
         addToast({ type: "error", title: "Couldn't open the application form", message: (err as Error).message });
@@ -145,7 +145,7 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
   const panel = { borderColor: "var(--rule)", background: "var(--panel)" };
 
   return (
-    <SalvoConnectionGuard>
+    <FletchConnectionGuard>
       <div className="mx-auto max-w-5xl space-y-6 pb-12">
         <Link href="/jobs" className="inline-block min-h-[44px] py-2 font-semibold underline underline-offset-4">
           Back to the job feed
@@ -229,6 +229,6 @@ export default function JobDetailClient({ id: propId }: JobDetailClientProps) {
 
         <TailorModal job={job} isOpen={isTailorOpen} onClose={() => setIsTailorOpen(false)} />
       </div>
-    </SalvoConnectionGuard>
+    </FletchConnectionGuard>
   );
 }

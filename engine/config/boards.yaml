@@ -398,3 +398,109 @@ tracked_companies:
   - name: Workday
     careers_url: https://workday.wd5.myworkdayjobs.com/Workday
     query: software engineer
+
+  # --- Hiring in India, forms Fletch can fill (each board had India openings on 2026-12-26) ---
+  - name: Rubrik
+    careers_url: https://boards.greenhouse.io/rubrik
+  - name: IMC Trading
+    careers_url: https://boards.greenhouse.io/imc
+  - name: Payoneer
+    careers_url: https://boards.greenhouse.io/payoneer
+  - name: Tower Research Capital
+    careers_url: https://boards.greenhouse.io/towerresearchcapital
+  - name: CloudSEK
+    careers_url: https://boards.greenhouse.io/cloudsek
+  - name: Turing
+    careers_url: https://boards.greenhouse.io/turing
+  - name: Sigmoid
+    careers_url: https://boards.greenhouse.io/sigmoid
+  - name: HighRadius
+    careers_url: https://boards.greenhouse.io/highradius
+  - name: Anaplan
+    careers_url: https://boards.greenhouse.io/anaplan
+  - name: HackerRank
+    careers_url: https://boards.greenhouse.io/hackerrank
+  - name: WorldQuant
+    careers_url: https://boards.greenhouse.io/worldquant
+  - name: Razorpay
+    careers_url: https://boards.greenhouse.io/razorpaysoftwareprivatelimited
+  - name: Tide
+    careers_url: https://boards.greenhouse.io/tide
+  - name: Jump Trading
+    careers_url: https://boards.greenhouse.io/jumptrading
+  - name: Zenoti
+    careers_url: https://boards.greenhouse.io/zenoti
+  - name: Druva
+    careers_url: https://boards.greenhouse.io/druva
+  - name: Sumo Logic
+    careers_url: https://boards.greenhouse.io/sumologic
+  - name: Observe.AI
+    careers_url: https://boards.greenhouse.io/observeai
+  - name: Commvault
+    careers_url: https://boards.greenhouse.io/commvault
+  - name: Zuora
+    careers_url: https://boards.greenhouse.io/zuora
+  - name: Yugabyte
+    careers_url: https://boards.greenhouse.io/yugabyte
+  - name: Contentstack
+    careers_url: https://boards.greenhouse.io/contentstack
+  - name: project44
+    careers_url: https://boards.greenhouse.io/project44
+  - name: Groww
+    careers_url: https://boards.greenhouse.io/groww
+  - name: Toast
+    careers_url: https://boards.greenhouse.io/toast
+  - name: InMobi
+    careers_url: https://boards.greenhouse.io/inmobi
+  - name: Glance
+    careers_url: https://boards.greenhouse.io/glance
+  - name: Fivetran
+    careers_url: https://boards.greenhouse.io/fivetran
+  - name: SingleStore
+    careers_url: https://boards.greenhouse.io/singlestore
+  - name: Netskope
+    careers_url: https://boards.greenhouse.io/netskope
+  - name: Paytm
+    careers_url: https://jobs.lever.co/paytm
+  - name: Hevo Data
+    careers_url: https://jobs.lever.co/hevodata
+  - name: FamPay
+    careers_url: https://jobs.lever.co/fampay
+  - name: Mindtickle
+    careers_url: https://jobs.lever.co/mindtickle
+  - name: ShyftLabs
+    careers_url: https://jobs.lever.co/shyftlabs
+  - name: Level AI
+    careers_url: https://jobs.lever.co/levelai
+  - name: CRED
+    careers_url: https://jobs.lever.co/cred
+  - name: Zeta
+    careers_url: https://jobs.lever.co/zeta
+  - name: Nium
+    careers_url: https://jobs.lever.co/nium
+  - name: Meesho
+    careers_url: https://jobs.lever.co/meesho
+  - name: MoonPay
+    careers_url: https://jobs.lever.co/moonpay
+  - name: Sarvam AI
+    careers_url: https://jobs.ashbyhq.com/sarvam
+  - name: Lyzr
+    careers_url: https://jobs.ashbyhq.com/lyzr
+  - name: Smallest AI
+    careers_url: https://jobs.ashbyhq.com/smallest
+  - name: Snowflake
+    careers_url: https://jobs.ashbyhq.com/snowflake
+  - name: Bureau
+    careers_url: https://jobs.ashbyhq.com/bureau
+  - name: Atlan
+    careers_url: https://jobs.ashbyhq.com/atlan
+  - name: SigNoz
+    careers_url: https://jobs.ashbyhq.com/signoz
+  - name: Kong
+    careers_url: https://jobs.ashbyhq.com/kong
+  - name: Tekion
+    careers_url: https://jobs.ashbyhq.com/tekion
+  - name: ClickHouse
+    careers_url: https://jobs.ashbyhq.com/clickhouse
+  - name: Airwallex
+    careers_url: https://jobs.ashbyhq.com/airwallex

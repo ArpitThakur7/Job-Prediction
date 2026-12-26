@@ -278,7 +278,7 @@ async def evaluate_ats_score(payload: DirectATSScoreRequest) -> Dict[str, Any]:
         if jobs_col is not None:
             target_job_doc = jobs_col.find_one({"job_id": payload.job_id})
         
-        # If not found in DB, check live Salvo pipeline
+        # If not found in DB, check live Fletch pipeline
         if not target_job_doc:
             from backend.services.pipeline_adapter import get_pipeline_jobs
             pipeline_jobs = get_pipeline_jobs()

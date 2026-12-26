@@ -3,11 +3,11 @@ import { Store } from './interface.mjs';
 /**
  * DbStore: Optional MongoDB adapter for mirroring tracked applications into MongoDB.
  *
- * Adheres to Salvo's philosophy: applications.xlsx remains the canonical source of truth,
+ * Adheres to Fletch's philosophy: applications.xlsx remains the canonical source of truth,
  * while DbStore provides optional query acceleration and integration with host analytics.
  */
 export class DbStore extends Store {
-  constructor(mongoClient = null, dbName = 'job_ai', collectionName = 'salvo_applications') {
+  constructor(mongoClient = null, dbName = 'job_ai', collectionName = 'fletch_applications') {
     super();
     this.mongoClient = mongoClient;
     this.dbName = dbName;

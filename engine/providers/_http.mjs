@@ -3,7 +3,7 @@
 // are uniform, and so no provider ever calls bare fetch().
 
 const DEFAULT_TIMEOUT_MS = 10_000;
-const USER_AGENT = 'salvo-oss/0.1 (personal job search tool; +https://github.com/adityamittal-dot/salvo-oss)';
+const USER_AGENT = 'fletch/0.1 (personal job search tool; +https://github.com/ArpitThakur7/Job-Prediction)';
 export const BROWSER_LIKE_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 

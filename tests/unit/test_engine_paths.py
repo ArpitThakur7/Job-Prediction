@@ -23,8 +23,8 @@ def test_paths_follow_engine_dir(engine_dir):
 
 
 def test_matcher_reads_engine_data(engine_dir):
-    from backend.services.matcher import _load_salvo_live_jobs, _master_resume
+    from backend.services.matcher import _load_fletch_live_jobs, _master_resume
 
-    jobs = _load_salvo_live_jobs()
+    jobs = _load_fletch_live_jobs()
     assert [j["job_id"] for j in jobs] == ["u1"]
     assert _master_resume() is not None

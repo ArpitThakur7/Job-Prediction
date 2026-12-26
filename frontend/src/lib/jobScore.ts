@@ -1,7 +1,7 @@
-import { SalvoJob } from "@/lib/salvoClient";
+import { FletchJob } from "@/lib/fletchClient";
 
 /** Fit score 0–100: the engine's combinedScore (fit score, or basic score when the backend is offline), else the rule score (0–5) scaled. */
-export function jobScore(job: SalvoJob): number {
+export function jobScore(job: FletchJob): number {
   if (typeof job.combinedScore === "number") return job.combinedScore;
   if (typeof job.score === "number") return Math.round((job.score / 5) * 100);
   return 0;
@@ -32,14 +32,14 @@ export const bandTextColor = (b: Band) => (b === "strong" ? "var(--band-strong-t
 export const bandBadgeStyle = (b: Band) =>
   b === "strong" ? { background: "var(--band-strong-text)", color: "#fff" } : { background: bandColor(b), color: "var(--ink)" };
 
-export function isRemote(job: SalvoJob) {
+export function isRemote(job: FletchJob) {
   return /remote|anywhere|worldwide|wfh/i.test(job.location || "");
 }
 
-export function isEarlyCareer(job: SalvoJob) {
+export function isEarlyCareer(job: FletchJob) {
   return !!job.isInternship || /\b(interns?(hip)?|junior|entry|graduate|trainee|apprentice)\b/i.test(job.title || "");
 }
 
-export function jobSource(job: SalvoJob) {
+export function jobSource(job: FletchJob) {
   return (job.source || job.ats || "web").toLowerCase();
 }

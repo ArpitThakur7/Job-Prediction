@@ -1,6 +1,6 @@
 # Job portals: worldwide and remote
 
-Research from 2026-12-18. "In Salvo" means `engine/providers/` already has it.
+Research from 2026-12-18. "In Fletch" means `engine/providers/` already has it.
 Nothing here was probed live; run `node verify-boards.mjs` after adding entries.
 
 ## 1. Company career portals (ATS job boards)
@@ -8,7 +8,7 @@ Nothing here was probed live; run `node verify-boards.mjs` after adding entries.
 Most companies host their jobs on one of these systems. Each has a public,
 no-login JSON feed per company, so one provider covers thousands of employers.
 
-| ATS | Public feed | In Salvo |
+| ATS | Public feed | In Fletch |
 |---|---|---|
 | Greenhouse | `boards-api.greenhouse.io/v1/boards/{slug}/jobs` | yes |
 | Lever | `api.lever.co/v0/postings/{slug}?mode=json` | yes |
@@ -31,7 +31,7 @@ These need one scraper each; only worth it for a few target companies.
 
 ## 2. Aggregator APIs (many companies, many countries)
 
-| Source | Coverage | Access | In Salvo |
+| Source | Coverage | Access | In Fletch |
 |---|---|---|---|
 | Adzuna | ~20 countries | free key; 250 req/day, 2,500/month | yes |
 | Jooble | 60+ countries | free key, POST; apply links route through Jooble | yes |
@@ -44,7 +44,7 @@ These need one scraper each; only worth it for a few target companies.
 
 ## 3. Remote job boards
 
-| Board | Feed | In Salvo |
+| Board | Feed | In Fletch |
 |---|---|---|
 | RemoteOK | JSON API | yes |
 | Remotive | JSON API (country filters: UK, CA, DE, FR) | yes |
@@ -69,13 +69,13 @@ These need one scraper each; only worth it for a few target companies.
 | South Korea | Saramin, JobKorea |
 | Canada | Job Bank (government) |
 
-## Status in Salvo (2026-12-18)
+## Status in Fletch (2026-12-18)
 
 All the API sources above are now providers in `engine/providers/`, listed in
 `engine/config/boards.yaml`. Notes:
 - Adzuna and Jooble need free keys in `engine/.env`; their boards.yaml entries are commented out until then.
 - Workday: many tenants (NVIDIA, Intel, Cisco, PayPal...) put a Cloudflare bot check in front of scripted
-  requests. Salvo skips those with "site bot check" instead of retrying; check those sites by hand.
+  requests. Fletch skips those with "site bot check" instead of retrying; check those sites by hand.
 - SmartRecruiters and Workday lists carry no job text, so those jobs are scored on title and location only.
 - National portals (section 4), Wellfound, Arc.dev and big-company custom career sites have no public feed and are not scanned.
 
