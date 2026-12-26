@@ -19,6 +19,12 @@ test('texEscape escapes every LaTeX special character', () => {
     'R\\&D 40\\% a\\_b \\#1 \\$5 \\{x\\} \\textasciitilde{} \\textasciicircum{} \\textbackslash{}');
 });
 
+test('the education table wraps a long college name instead of running off the page', () => {
+  const tex = toIitbTex(resume, 'PRE');
+  assert.ok(tex.includes('\\begin{tabularx}{6.8in}') && tex.includes('\\arraybackslash}X'), tex);
+  assert.match(tex, /\\end\{tabularx\}/);
+});
+
 test('work experience follows academic details under 3 years and precedes it at 3+', () => {
   const junior = toIitbTex(resume, 'PRE');
   assert.ok(junior.indexOf('ACADEMIC DETAILS') < junior.indexOf('WORK EXPERIENCE'));

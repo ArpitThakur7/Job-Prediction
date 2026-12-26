@@ -51,10 +51,10 @@ function academic(education = []) {
   const rows = education.map((e) => [e.dates, e.degree, e.school, e.grade].map(texEscape).join(' & ') + ' \\\\').join('\n');
   return `${heading('ACADEMIC DETAILS')}\\\\
 \\indent \\rule{6.8in}{0.4pt}\\\\
-\\indent \\begin{tabular}{ l @{\\hskip 0.15in} l @{\\hskip 0.15in} l @{\\hskip 0.15in} l @{\\hskip 0.15in} }
+\\indent \\begin{tabularx}{6.8in}{ l @{\\hskip 0.15in} l @{\\hskip 0.15in} >{\\raggedright\\arraybackslash}X @{\\hskip 0.15in} l @{} }
 \\noindent \\textbf{Year} & \\textbf{Degree/Exam} & \\textbf{Institute} & \\textbf{GPA/Marks(\\%)}\\\\
 ${rows}
-\\end{tabular}\\\\
+\\end{tabularx}\\\\
 \\indent \\rule{6.8in}{0.4pt}
 \\\\
 
